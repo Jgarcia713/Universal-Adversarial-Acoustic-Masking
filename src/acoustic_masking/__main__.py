@@ -328,6 +328,75 @@ def run_mask_bank(args):
     run(args.stage, args.config, workers=args.workers)
 
 
+def check_adaptive(args):
+    from .adaptive import load_adaptive_allocation
+
+    cfg, allocation, subsets = load_adaptive_allocation(args.config)
+    print(
+        json.dumps({
+            "experiment_id": cfg["experiment_id"],
+            "qualification_status": allocation["qualification_status"],
+            "experiment_ready": allocation["experiment_ready"],
+            "training_mask_count": len(allocation["training_eligible_ids"]),
+            "reserved_mask_count": len(allocation["reserved_ids"]),
+            "k_cardinalities": {
+                key: len(ids) for key, ids in subsets["subsets"].items()
+            },
+        }, indent=2)
+    )
+
+
+def prepare_adaptive(args):
+    from .adaptive import prepare_adaptive_allocation
+
+    split, subsets = prepare_adaptive_allocation(
+        args.config,
+        allow_unqualified=args.allow_unqualified,
+    )
+    print(json.dumps({
+        "qualification_status": split["qualification_status"],
+        "experiment_ready": split["experiment_ready"],
+        "training_mask_count": len(split["training_eligible_ids"]),
+        "reserved_mask_count": len(split["reserved_ids"]),
+        "k_cardinalities": {
+            key: len(ids) for key, ids in subsets.items()
+        },
+    }, indent=2))
+
+
+def smoke_adaptive(args):
+    from .adaptive import run_adaptive_pipeline_smoke
+
+    print(json.dumps(
+        run_adaptive_pipeline_smoke(args.config),
+        indent=2,
+    ))
+
+
+def qualification_adaptive(args):
+    from .adaptive import validate_qualification_artifact
+
+    print(json.dumps(
+        validate_qualification_artifact(
+            args.selection,
+            args.candidate_bank,
+            args.candidate_manifest,
+        ),
+        indent=2,
+    ))
+
+
+def report_adaptive(args):
+    import pandas as pd
+    from .adaptive import save_adaptive_report
+    from .figures import plot_accuracy_vs_k
+
+    predictions = pd.read_csv(args.predictions)
+    paths = save_adaptive_report(predictions, args.out)
+    plot_accuracy_vs_k(paths["seen_unseen_accuracy"], args.out + "/accuracy_vs_k.png")
+    print(json.dumps({key: str(path) for key, path in paths.items()}, indent=2))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m acoustic_masking", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -388,6 +457,52 @@ def main(argv=None):
     command.add_argument("--workers", type=int, choices=[1, 2], default=1,
                          help="Train full-bank initialization groups in separate processes")
     command.set_defaults(run=run_mask_bank)
+
+    command = commands.add_parser(
+        "adaptive-check",
+        help="Validate adaptive experiment configuration and frozen allocation",
+    )
+    command.add_argument("--config", default="configs/adaptive_attack.yaml")
+    command.set_defaults(run=check_adaptive)
+
+    command = commands.add_parser(
+        "adaptive-allocate",
+        help="Create adaptive allocation manifests without replacing existing manifests",
+    )
+    command.add_argument("--config", default="configs/adaptive_attack.yaml")
+    command.add_argument(
+        "--allow-unqualified",
+        action="store_true",
+        help="Create a provisional allocation only for infrastructure and smoke tests",
+    )
+    command.set_defaults(run=prepare_adaptive)
+
+    command = commands.add_parser(
+        "adaptive-smoke",
+        help="Run a bounded frozen-CNN waveform pipeline smoke test",
+    )
+    command.add_argument("--config", default="configs/adaptive_smoke.yaml")
+    command.set_defaults(run=smoke_adaptive)
+
+    command = commands.add_parser(
+        "adaptive-qualification",
+        help="Validate an existing mask-bank selection artifact",
+    )
+    command.add_argument("--selection", required=True)
+    command.add_argument("--candidate-bank", default="artifacts/masks/candidate_bank.npz")
+    command.add_argument(
+        "--candidate-manifest",
+        default="artifacts/masks/candidate_bank_manifest.json",
+    )
+    command.set_defaults(run=qualification_adaptive)
+
+    command = commands.add_parser(
+        "adaptive-report",
+        help="Aggregate completed adaptive prediction records and plot accuracy versus K",
+    )
+    command.add_argument("--predictions", required=True)
+    command.add_argument("--out", required=True)
+    command.set_defaults(run=report_adaptive)
 
     args = parser.parse_args(argv)
     args.run(args)

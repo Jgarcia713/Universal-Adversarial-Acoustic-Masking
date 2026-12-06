@@ -1,0 +1,54 @@
+experiment_id: adaptive_k_recovery
+starting_model: artifacts/models/keystroke_cnn.keras
+secondary_model: artifacts/models/factored_cnn.keras
+dataset: artifacts/models/keystroke_dataset.npz
+candidate_bank: artifacts/masks/candidate_bank.npz
+candidate_manifest: artifacts/masks/candidate_bank_manifest.json
+allocation_manifest: artifacts/results/adaptive/bank_split_manifest.json
+k_subsets_manifest: artifacts/results/adaptive/k_subsets.json
+
+k_values: [0, 1, 4, 8, 16]
+allocation_seed: 42
+training_seed: 42
+subset_seeds: [42, 43, 44]
+
+training_budget:
+  model_initialization: restore_original_saved_weights
+  fixed_total_training_examples: false
+  preliminary: true
+  batch_size: 32
+  optimizer: adam
+  learning_rate: 0.001
+  # Preliminary infrastructure-only value; 100 updates are not justified by existing evidence.
+  update_count: 100
+  checkpoint: val_loss
+
+carriers:
+  rain: artifacts/carriers/rain.wav
+  fan: artifacts/carriers/fan.wav
+  wind: artifacts/carriers/wind.wav
+
+carrier_config:
+  rain: {carrier_rms: 0.005, residual_gain: 1.0}
+  fan: {carrier_rms: 0.010, residual_gain: 0.75}
+  wind: {carrier_rms: 0.010, residual_gain: 1.0}
+
+carrier_sampling:
+  training_source_split: train
+  validation_source_split: val
+  evaluation_source_split: val
+  playback_scale: 0.90
+  clip_mixtures: true
+
+keystroke_splits:
+  training: train
+  validation: val
+  evaluation: test
+
+evaluation:
+  repeats: 1
+  seed: 20261116
+  conditions: [clean, carrier_only, seen_masks, reserved_unseen_masks]
+
+allow_unqualified: false
+output_dir: artifacts/results/adaptive
