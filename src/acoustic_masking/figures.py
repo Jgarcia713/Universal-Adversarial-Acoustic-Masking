@@ -69,3 +69,30 @@ def plot_transfer(comparison_csv,output=None,model_labels=None,conditions=TRANSF
     if output:fig.savefig(output,dpi=200,bbox_inches="tight",facecolor="white")
     else:plt.show()
     plt.close(fig)
+
+
+def plot_accuracy_vs_k(seen_unseen_csv,output=None):
+    """Plot completed K results; unavailable conditions are omitted."""
+    df=pd.read_csv(seen_unseen_csv)
+    if not {"K","seen_or_unseen","accuracy","n_examples"}.issubset(df.columns):
+        raise ValueError("Seen/unseen summary CSV is missing required columns")
+    df=df[df.n_examples.gt(0)].copy()
+    fig,ax=plt.subplots(figsize=(7,4.5))
+    group_columns=[c for c in ("model_id","carrier","seen_or_unseen") if c in df.columns]
+    for key,group in df.groupby(group_columns,sort=False):
+        group=group.sort_values("K")
+        label=" / ".join(map(str,key if isinstance(key,tuple) else (key,)))
+        ax.plot(group.K,group.accuracy,marker="o",label=label)
+    ax.set_xlabel("Number of known training masks (K)")
+    ax.set_ylabel("Letter accuracy")
+    ax.set_ylim(0,1)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v,_:f"{v:.0%}"))
+    ax.set_xticks(sorted(df.K.unique()))
+    ax.grid(True,color="#e6e6e6",linewidth=0.8)
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    if output:
+        fig.savefig(output,dpi=200,bbox_inches="tight",facecolor="white")
+    else:
+        plt.show()
+    plt.close(fig)

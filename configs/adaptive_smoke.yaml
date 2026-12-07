@@ -1,0 +1,56 @@
+experiment_id: adaptive_k_smoke
+starting_model: artifacts/models/keystroke_cnn.keras
+dataset: artifacts/models/keystroke_dataset.npz
+candidate_bank: artifacts/masks/candidate_bank.npz
+candidate_manifest: artifacts/masks/candidate_bank_manifest.json
+allocation_manifest: artifacts/results/adaptive/bank_split_manifest.json
+k_subsets_manifest: artifacts/results/adaptive/k_subsets.json
+candidate_eligibility_policy: provisional_infrastructure_only
+
+k_values: [0, 1, 4, 8, 16]
+allocation_seed: 42
+training_seed: 42
+validation_seed: 20261117
+subset_seeds: [42]
+
+training_budget:
+  model_initialization: restore_original_saved_weights
+  budget_unit: optimizer_updates
+  fixed_total_training_examples: true
+  preliminary: true
+  batch_size: 32
+  optimizer: adam
+  learning_rate: 0.001
+  update_count: 1
+  checkpoint: val_loss
+
+carriers:
+  rain: artifacts/carriers/rain.wav
+  fan: artifacts/carriers/fan.wav
+  wind: artifacts/carriers/wind.wav
+carrier_config:
+  rain: {carrier_rms: 0.005, residual_gain: 1.0}
+  fan: {carrier_rms: 0.010, residual_gain: 0.75}
+  wind: {carrier_rms: 0.010, residual_gain: 1.0}
+carrier_sampling:
+  training_source_split: train
+  validation_source_split: val
+  evaluation_source_split: val
+  playback_scale: 0.90
+  clip_mixtures: true
+
+keystroke_splits:
+  training: train
+  validation: val
+  evaluation: test
+evaluation:
+  repeats: 1
+  seed: 20261116
+  conditions: [clean, carrier_only, seen_masks, reserved_unseen_masks]
+  reference_model_id: frozen_original
+  nominal_dataset_split: test
+  dataset_split_role: historical_development_evaluation
+
+# Explicitly provisional: the current candidate bank has no admission manifest.
+allow_unqualified: true
+output_dir: artifacts/results/adaptive/smoke

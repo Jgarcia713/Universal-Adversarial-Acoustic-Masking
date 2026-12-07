@@ -1,0 +1,33 @@
+{
+  "K": 0,
+  "model_id": "adaptive_k0_seed42",
+  "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+  "checkpoint_path": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k0_seed42.weights.h5",
+  "checkpoint_sha256": "1d6e5377451cfb70f126ff40edbe843371455fc0370e15262021107a9a96a658",
+  "checkpoint_policy": "best_val_loss",
+  "checkpoint_epoch": 46,
+  "checkpoint_validation_loss": 0.01856895141452543,
+  "validation_split": "val",
+  "training_mask_ids": [],
+  "reserved_mask_ids_excluded": [
+    "zero_1106",
+    "random_2104",
+    "zero_1110",
+    "zero_1111",
+    "random_303",
+    "zero_404",
+    "random_2107",
+    "random_2109"
+  ],
+  "configured_budget": {
+    "budget_unit": "epochs",
+    "epoch_count": 100,
+    "steps_per_epoch": 72,
+    "training_examples_per_epoch": 2275,
+    "configured_update_count": 7200,
+    "configured_batch_size": 32,
+    "expected_example_presentations": 227500
+  },
+  "actual_update_count": 7200,
+  "actual_example_presentations": 227500
+}

@@ -1,0 +1,16 @@
+{
+  "nominal_dataset_split": "test",
+  "split_role": "historical_development_evaluation",
+  "independent_observation_unit": "unique_prepared_keystroke_recording",
+  "repeated_measure_caveat": "Repeated carrier, mask, and model predictions over the same recordings are not independent observations.",
+  "reserved_mask_ids": [
+    "random_2104",
+    "random_2107",
+    "random_2109",
+    "random_303",
+    "zero_1106",
+    "zero_1110",
+    "zero_1111",
+    "zero_404"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "allocation_seed": 42,
+  "subsets": {
+    "0": [],
+    "1": [
+      "random_2103"
+    ],
+    "4": [
+      "random_2103",
+      "zero_1104",
+      "zero_1102",
+      "random_2110"
+    ],
+    "8": [
+      "random_2103",
+      "zero_1104",
+      "zero_1102",
+      "random_2110",
+      "zero_303",
+      "random_2102",
+      "zero_1105",
+      "zero_1103"
+    ],
+    "16": [
+      "random_2103",
+      "zero_1104",
+      "zero_1102",
+      "random_2110",
+      "zero_303",
+      "random_2102",
+      "zero_1105",
+      "zero_1103",
+      "zero_202",
+      "random_2108",
+      "random_202",
+      "random_2106",
+      "random_2112",
+      "random_2111",
+      "zero_1107",
+      "zero_1108"
+    ]
+  }
+}
