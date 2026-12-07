@@ -1,5 +1,2 @@
 # Keep the pip requirements entry point aligned with the supported project dependencies.
 -e .[test]
-tensorflow==2.20.0
-keras==3.12.1
-numpy==2.1.3

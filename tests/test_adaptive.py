@@ -870,7 +870,8 @@ def test_phase_e_classifier_weights_and_history_equivalence():
     assert history["test_examples"] == 488
     assert history["ground_truth_mismatches"] == 0
     assert history["historical_prediction_mismatches"] == 0
-    assert history["max_confidence_difference"] < 1e-12
+    # Float32 inference can differ slightly across CPU kernels and Keras versions.
+    assert history["max_confidence_difference"] <= 1e-6
 
 
 def test_phase_e_fixed_budget_accounting():

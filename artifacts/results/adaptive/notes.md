@@ -1,4 +1,31 @@
-# Phase C and Phase D Notes
+# Adaptive mask recovery experiment
+
+## Completed K sweep
+
+The [completed run](adaptive-k-sweep-20261206-201731/run_manifest.json) used the
+original CNN, historical gains, and a fixed budget of 7,200 updates and 227,500
+example presentations per K. The same eight held-out masks were evaluated across
+all K values. They were excluded from training and checkpoint selection.
+
+| Original CNN condition | Accuracy on reserved masks |
+| --- | ---: |
+| Frozen | 50.01% |
+| K=0 (carrier-only training) | 99.33% |
+| K=1 | 99.55% |
+| K=4 | 99.64% |
+| K=8 | 99.45% |
+| K=16 | 99.72% |
+
+Carrier-only training recovered 49.32 percentage points on reserved masks. Adding
+mask exposure improved accuracy by up to 0.39 percentage points over K=0, with no
+monotonic increase across K. These are repeated measurements on the same 488
+development recordings, using digital mixing, one training seed, and one sequence
+of nested mask subsets. See the [accuracy summary](adaptive-k-sweep-20261206-201731/evaluation/summary.csv)
+and [run environment](adaptive-k-sweep-20261206-201731/environment.json).
+
+The run used Python 3.10.0, TensorFlow 2.20.0, Keras 3.12.1, and NumPy 2.1.3.
+Use the repository's shared dependencies for new runs and the recorded run
+environment when reproducing these historical results.
 
 ## Phase C
 
@@ -57,7 +84,7 @@ The real frozen-CNN smoke test produced:
 - probability sums differed from 1.0 by at most `1.1920928955078125e-07`
 
 This session initially used TensorFlow 2.20.0 with Keras 3.12.1, while the saved
-original CNN was recorded as created with Keras 3.15.1. Normal model loading exposed
+original CNN archive records Keras 3.13.2. Normal model loading exposed
 an incompatible `quantization_config` deserialization keyword. `load_frozen` now uses
 normal loading first and, only for this compatibility case, reconstructs the repository
 `build_cnn()` and loads the `model.weights.h5` contents from the saved `.keras` archive
@@ -65,15 +92,14 @@ without changing the artifact.
 
 ## Phase E methodology
 
-The proposed fixed run budget is 100 epochs over the fixed 2,275-recording training
+The completed run used 100 epochs over the fixed 2,275-recording training
 partition, batch size 32, with the final partial batch retained. An epoch means one
 complete traversal of the training recordings in a newly shuffled order; it is 72
 optimizer updates and 2,275 example presentations. The fixed budget is therefore
 7,200 updates and 227,500 presentations per K condition. Presentations include
 repeated visits to the same recordings; the independent recording count remains 2,275.
 The 100-epoch choice is within the defense owner's suggested 80–120 epoch range, not
-the old preliminary 100-update value. It is a proposed fixed protocol, not an
-empirically proven optimum; confirm it before production execution. The same counts,
+the old preliminary 100-update value. The same counts,
 optimizer, batch size, seed, and initialization are applied to every K.
 
 Each condition starts from the original frozen CNN's saved weights and trains an
@@ -180,11 +206,9 @@ Implemented:
 - versioned owner-confirmed effectiveness allocation based on the unchanged provisional
   24/8 split
 
-Not implemented or not executed:
+Still open:
 
-- production 100-epoch K=0/1/4/8/16 research run
-- actual research measurements from the approved experiment
-- defense-owner/team confirmation of the proposed 100-epoch budget
+- stronger-CNN replication
 - formal qualification evidence for the 32 candidate masks (not required by the
   explicitly configured owner-confirmed eligibility policy; required for a formal
   admission workflow)
@@ -233,7 +257,7 @@ records unique keystroke recordings separately from repeated mask/carrier predic
 The v2 allocation deliberately remains immutable and reports
 `experiment_ready: false`. Its stored `readiness_blockers` say the final fixed budget
 had not been selected when that allocation snapshot was created. The current config
-now supplies a proposed 100-epoch budget, while the allocation independently reports
+supplies the completed run's 100-epoch budget, while the allocation independently reports
 `experiment_eligible: true` under `defense_owner_confirmed_effectiveness`. These fields
 are not contradictory: eligibility is based on the owner's effectiveness-screen
 confirmation; formal admission remains unverified. The runner validates that policy,
@@ -276,7 +300,7 @@ incomplete and must not be reported as a result. A caught error records `failed`
 the error type/message; partial checkpoints/history may remain, but the run is not
 complete. Run names are never reused or overwritten.
 
-## Remaining experiment execution
+## Experiment runner
 
 The `adaptive-run` command is implemented. It creates a unique run directory, snapshots
 configuration and environment, starts a copy of the original CNN for each K, trains
@@ -285,11 +309,8 @@ carrier-only, seen, and the same reserved masks against the frozen reference, an
 writes prediction-level and summary outputs. It verifies source artifact hashes and
 records actual updates/presentations and checkpoint hashes.
 
-No production adaptive training or research evaluation has been executed yet. Before
-running it, confirm the proposed 100-epoch budget and available CPU/GPU runtime. Formal
-admission artifacts remain unavailable, but the explicit owner-confirmed effectiveness
-policy is the configured eligibility basis for this study. No stronger-CNN replication
-is required for the primary proof of concept.
+The completed sweep uses the explicit owner-confirmed effectiveness policy.
+Stronger-CNN replication is a follow-up to the primary proof of concept.
 
 ## Verification for the owner-confirmed configuration
 
@@ -316,6 +337,4 @@ unchanged labels `[7, 20, 4, 18]`, finite outputs, clipping enabled, playback sc
 0.90, frozen original CNN, and maximum probability-sum deviation
 `1.1920928955078125e-07`.
 
-These are infrastructure and synthetic reporting checks only. No adaptive model was
-trained, no K-sweep accuracy was measured, and no experimental measurements are
-present in the report inputs.
+These checks preceded the completed sweep summarized above.
