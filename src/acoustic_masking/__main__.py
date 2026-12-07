@@ -336,6 +336,9 @@ def check_adaptive(args):
         json.dumps({
             "experiment_id": cfg["experiment_id"],
             "qualification_status": allocation["qualification_status"],
+            "formal_admission_status": allocation.get("formal_admission_status"),
+            "eligibility_policy": allocation.get("eligibility_policy"),
+            "experiment_eligible": allocation.get("experiment_eligible"),
             "experiment_ready": allocation["experiment_ready"],
             "training_mask_count": len(allocation["training_eligible_ids"]),
             "reserved_mask_count": len(allocation["reserved_ids"]),
@@ -347,11 +350,17 @@ def check_adaptive(args):
 
 
 def prepare_adaptive(args):
-    from .adaptive import prepare_adaptive_allocation
+    from .adaptive import (
+        prepare_adaptive_allocation,
+        validate_adaptive_config,
+    )
 
+    cfg = validate_adaptive_config(args.config)
+    output_dir = args.output_dir or str(Path(cfg["allocation_manifest"]).parent)
     split, subsets = prepare_adaptive_allocation(
         args.config,
         allow_unqualified=args.allow_unqualified,
+        output_dir=args.output_dir,
     )
     print(json.dumps({
         "qualification_status": split["qualification_status"],
@@ -361,6 +370,36 @@ def prepare_adaptive(args):
         "k_cardinalities": {
             key: len(ids) for key, ids in subsets.items()
         },
+        "output_dir": output_dir,
+    }, indent=2))
+
+
+def freeze_adaptive_allocation(args):
+    from .adaptive import (
+        freeze_effectiveness_approved_allocation,
+        validate_adaptive_config,
+    )
+
+    cfg = validate_adaptive_config(args.config)
+    allocation, subsets = freeze_effectiveness_approved_allocation(
+        args.config,
+        args.provisional_allocation,
+        args.provisional_subsets,
+    )
+    print(json.dumps({
+        "allocation_id": allocation["allocation_id"],
+        "eligibility_policy": allocation["eligibility_policy"],
+        "qualification_status": allocation["qualification_status"],
+        "formal_admission_status": allocation["formal_admission_status"],
+        "experiment_eligible": allocation["experiment_eligible"],
+        "experiment_ready": allocation["experiment_ready"],
+        "training_mask_count": len(allocation["training_eligible_ids"]),
+        "reserved_mask_count": len(allocation["reserved_ids"]),
+        "k_cardinalities": {
+            key: len(ids) for key, ids in subsets["subsets"].items()
+        },
+        "allocation_manifest": cfg["allocation_manifest"],
+        "k_subsets_manifest": cfg["k_subsets_manifest"],
     }, indent=2))
 
 
@@ -388,13 +427,38 @@ def qualification_adaptive(args):
 
 def report_adaptive(args):
     import pandas as pd
-    from .adaptive import save_adaptive_report
+    from .adaptive import load_adaptive_allocation, save_adaptive_report
     from .figures import plot_accuracy_vs_k
 
+    cfg, allocation, _ = load_adaptive_allocation(args.config)
     predictions = pd.read_csv(args.predictions)
-    paths = save_adaptive_report(predictions, args.out)
+    paths = save_adaptive_report(
+        predictions,
+        args.out,
+        reserved_mask_ids=allocation["reserved_ids"],
+        nominal_dataset_split=cfg["evaluation"].get(
+            "nominal_dataset_split", "test"
+        ),
+    )
     plot_accuracy_vs_k(paths["seen_unseen_accuracy"], args.out + "/accuracy_vs_k.png")
     print(json.dumps({key: str(path) for key, path in paths.items()}, indent=2))
+
+
+def run_adaptive(args):
+    from .adaptive import run_adaptive_experiment
+
+    run_dir, manifest = run_adaptive_experiment(
+        args.config,
+        args.run_name,
+        run_output=args.output_root,
+    )
+    print(json.dumps({
+        "run_directory": str(run_dir),
+        "status": manifest["status"],
+        "configured_budget": manifest["configured_budget"],
+        "actual_budget_by_k": manifest["actual_budget_by_k"],
+        "artifacts": manifest["artifact_paths"],
+    }, indent=2))
 
 
 def main(argv=None):
@@ -475,7 +539,26 @@ def main(argv=None):
         action="store_true",
         help="Create a provisional allocation only for infrastructure and smoke tests",
     )
+    command.add_argument(
+        "--output-dir",
+        help="Separate, new directory for the provisional manifest pair",
+    )
     command.set_defaults(run=prepare_adaptive)
+
+    command = commands.add_parser(
+        "adaptive-freeze-allocation",
+        help="Create a versioned allocation from owner-confirmed effectiveness",
+    )
+    command.add_argument("--config", default="configs/adaptive_attack.yaml")
+    command.add_argument(
+        "--provisional-allocation",
+        default="artifacts/results/adaptive/bank_split_manifest.json",
+    )
+    command.add_argument(
+        "--provisional-subsets",
+        default="artifacts/results/adaptive/k_subsets.json",
+    )
+    command.set_defaults(run=freeze_adaptive_allocation)
 
     command = commands.add_parser(
         "adaptive-smoke",
@@ -500,9 +583,22 @@ def main(argv=None):
         "adaptive-report",
         help="Aggregate completed adaptive prediction records and plot accuracy versus K",
     )
+    command.add_argument("--config", default="configs/adaptive_attack.yaml")
     command.add_argument("--predictions", required=True)
     command.add_argument("--out", required=True)
     command.set_defaults(run=report_adaptive)
+
+    command = commands.add_parser(
+        "adaptive-run",
+        help="Run the fixed-budget adaptive K sweep into a unique output directory",
+    )
+    command.add_argument("--config", default="configs/adaptive_attack.yaml")
+    command.add_argument("--run-name", required=True)
+    command.add_argument(
+        "--output-root",
+        help="Optional output root; the run-name directory must not already exist",
+    )
+    command.set_defaults(run=run_adaptive)
 
     args = parser.parse_args(argv)
     args.run(args)

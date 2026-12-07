@@ -65,6 +65,17 @@ def _write_synthetic_adaptive_artifacts(tmp_path):
             name for name in sorted(waveforms) if name.startswith("random_")
         ][12:],
     }
+    training_ids = allocation["training_eligible_ids"]
+    reserved_ids = allocation["reserved_ids"]
+    allocation["mask_records"] = {
+        name: {
+            "initialization": manifest["candidates"][name]["initialization"],
+            "seed": manifest["candidates"][name]["seed"],
+            "waveform_sha256": hashlib.sha256(waveforms[name].tobytes()).hexdigest(),
+            "allocation": "reserved" if name in reserved_ids else "training",
+        }
+        for name in waveforms
+    }
     allocation_path = tmp_path / "bank_split_manifest.json"
     allocation_path.write_text(json.dumps(allocation), encoding="utf-8")
     training = allocation["training_eligible_ids"]
@@ -90,9 +101,13 @@ def _write_synthetic_adaptive_artifacts(tmp_path):
         "k_subsets_manifest": str(subsets_path),
         "k_values": [0, 1, 4, 8, 16],
         "allocation_seed": 42,
+        "candidate_eligibility_policy": "provisional_infrastructure_only",
         "training_seed": 42,
+        "validation_seed": 20261117,
         "training_budget": {
             "model_initialization": "restore_original_saved_weights",
+            "budget_unit": "optimizer_updates",
+            "fixed_total_training_examples": True,
             "batch_size": 32,
             "optimizer": "adam",
             "learning_rate": 0.001,
@@ -107,6 +122,7 @@ def _write_synthetic_adaptive_artifacts(tmp_path):
         },
         "carrier_sampling": {
             "clip_mixtures": True,
+            "playback_scale": 0.90,
         },
         "keystroke_splits": {
             "training": "train",
@@ -436,6 +452,7 @@ def test_phase_c_config_validation(tmp_path):
     cfg = validate_adaptive_config(config_path)
     assert cfg["k_values"] == [0, 1, 4, 8, 16]
     assert cfg["training_budget"]["update_count"] == 100
+    assert cfg["validation_seed"] == 20261117
     assert cfg["carrier_sampling"]["clip_mixtures"] is True
 
 
@@ -683,6 +700,47 @@ def test_phase_d_k1_matches_existing_phase_reference():
     assert np.array_equal(actual, reference)
 
 
+def test_phase_d_batches_distinct_masks_with_per_example_gains():
+    from acoustic_masking.adaptive import mix_adaptive_batch
+    from acoustic_masking.audio import (
+        carrier_windows,
+        mix,
+        normalize_source,
+        phase_shift_waveforms_batch,
+    )
+
+    rng = np.random.default_rng(98)
+    keystrokes = np.zeros((2, 11025), dtype=np.float32)
+    source = normalize_source(
+        rng.normal(0, 0.01, size=11025 * 4).astype(np.float32),
+        0.005,
+    )
+    residuals = np.zeros((2, 11025), dtype=np.float32)
+    residuals[0, 0] = 0.1
+    residuals[1, 10] = -0.2
+    phases = np.array([1, 7], dtype=np.int64)
+    gains = np.array([0.75, 1.25], dtype=np.float32)
+    starts = np.array([0, 100], dtype=np.int64)
+    expected = mix(
+        keystrokes,
+        carrier_windows(source, starts),
+        phase_shift_waveforms_batch(residuals, phases) * gains[:, None],
+        clip=False,
+    )
+    actual = mix_adaptive_batch(
+        keystrokes,
+        source,
+        0.005,
+        starts,
+        residual=residuals,
+        phases=phases,
+        residual_gain=gains,
+        clip_mixtures=False,
+        carrier_source_is_normalized=True,
+    )
+    assert np.array_equal(actual, expected)
+
+
 def test_phase_d_clipping_policy_clips_values_outside_range():
     from acoustic_masking.adaptive import mix_adaptive_batch
 
@@ -822,23 +880,28 @@ def test_phase_e_fixed_budget_accounting():
     model = "artifacts/models/keystroke_cnn.keras"
     result = verify_fixed_budget(
         "configs/adaptive_attack.yaml",
-        actual_update_count=100,
-        actual_example_presentations=3200,
+        actual_update_count=7200,
+        actual_example_presentations=227500,
         actual_checkpoint="artifacts/results/adaptive/test/checkpoint.keras",
         starting_model_sha256=hashlib.sha256(
             open(model, "rb").read()
         ).hexdigest(),
     )
-    assert result["configured_update_count"] == 100
-    assert result["actual_update_count"] == 100
+    assert result["budget_unit"] == "epochs"
+    assert result["epoch_count"] == 100
+    assert result["training_examples_per_epoch"] == 2275
+    assert result["steps_per_epoch"] == 72
+    assert result["configured_update_count"] == 7200
+    assert result["actual_update_count"] == 7200
     assert result["configured_batch_size"] == 32
-    assert result["actual_example_presentations"] == 3200
+    assert result["expected_example_presentations"] == 227500
+    assert result["actual_example_presentations"] == 227500
 
     with pytest.raises(ValueError, match="differs from configured"):
         verify_fixed_budget(
             "configs/adaptive_attack.yaml",
-            actual_update_count=99,
-            actual_example_presentations=3168,
+            actual_update_count=7199,
+            actual_example_presentations=227468,
             actual_checkpoint="checkpoint.keras",
             starting_model_sha256=result["starting_model_sha256"],
         )
@@ -846,11 +909,179 @@ def test_phase_e_fixed_budget_accounting():
     with pytest.raises(ValueError, match="differ from fixed-budget"):
         verify_fixed_budget(
             "configs/adaptive_attack.yaml",
-            actual_update_count=100,
-            actual_example_presentations=3199,
+            actual_update_count=7200,
+            actual_example_presentations=227499,
             actual_checkpoint="checkpoint.keras",
             starting_model_sha256=result["starting_model_sha256"],
         )
+
+
+def test_phase_e_synthetic_fixed_budget_runner(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import acoustic_masking.adaptive as adaptive
+    import acoustic_masking.data as data_module
+    import acoustic_masking.models as model_module
+    import json
+    import yaml
+
+    config_path, allocation_path, subsets_path = (
+        _write_synthetic_adaptive_artifacts(tmp_path)
+    )
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    waveforms = np.zeros((8, 11025), dtype=np.float32)
+    waveforms[:, 300:800] = 0.02
+    labels = np.arange(8, dtype=np.int32)
+    dataset_path = tmp_path / "synthetic_dataset.npz"
+    np.savez(
+        dataset_path,
+        waveforms=waveforms,
+        labels=labels,
+        train_idx=np.array([0, 1, 2, 3], dtype=np.int32),
+        val_idx=np.array([4, 5], dtype=np.int32),
+        test_idx=np.array([6, 7], dtype=np.int32),
+    )
+    model_path = tmp_path / "original.keras"
+    model_path.write_bytes(b"synthetic frozen model")
+    carrier_path = tmp_path / "rain.wav"
+    carrier_path.write_bytes(b"synthetic carrier identity")
+    config.update({
+        "starting_model": str(model_path),
+        "dataset": str(dataset_path),
+        "candidate_eligibility_policy": "defense_owner_confirmed_effectiveness",
+        "training_budget": {
+            "model_initialization": "restore_original_saved_weights",
+            "budget_unit": "epochs",
+            "epoch_count": 1,
+            "fixed_total_training_examples": True,
+            "preliminary": False,
+            "drop_remainder": False,
+            "batch_size": 3,
+            "optimizer": "adam",
+            "learning_rate": 0.001,
+            "checkpoint": "best_val_loss",
+        },
+        "carriers": {"rain": str(carrier_path)},
+        "carrier_config": {
+            "rain": {"carrier_rms": 0.005, "residual_gain": 1.0},
+        },
+        "carrier_sampling": {
+            "distribution": "uniform",
+            "training_source_split": "train",
+            "validation_source_split": "val",
+            "evaluation_source_split": "test",
+            "playback_scale": 0.90,
+            "clip_mixtures": True,
+        },
+        "evaluation": {
+            "seed": 12,
+            "nominal_dataset_split": "test",
+            "dataset_split_role": "historical_development_evaluation",
+        },
+        "allow_unqualified": False,
+        "output_dir": str(tmp_path / "runs"),
+        "keystroke_splits": {
+            "training": "train",
+            "validation": "val",
+            "evaluation": "test",
+        },
+    })
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    allocation = json.loads(allocation_path.read_text(encoding="utf-8"))
+    training = allocation["training_eligible_ids"]
+    reserved = allocation["reserved_ids"]
+    allocation.update({
+        "eligibility_policy": "defense_owner_confirmed_effectiveness",
+        "experiment_eligible": True,
+        "formal_admission_status": "not_independently_verified",
+        "effectiveness_screen": {
+            "status": "confirmed_by_defense_owner",
+            "residual_gains": {"rain": 1.0},
+            "playback_scale": 0.90,
+        },
+    })
+    subsets = {
+        "allocation_seed": 42,
+        "subsets": {
+            "0": [],
+            "1": training[:1],
+            "4": training[:4],
+            "8": training[:8],
+            "16": training[:16],
+        },
+    }
+
+    def fake_load_allocation(_):
+        return config, allocation, subsets
+
+    class FakeModel:
+        def __init__(self):
+            self.weights = [np.array([0.0], dtype=np.float32)]
+
+        def compile(self, **kwargs):
+            self.compile_options = kwargs
+
+        def set_weights(self, weights):
+            self.weights = [np.asarray(weight).copy() for weight in weights]
+
+        def get_weights(self):
+            return self.weights
+
+        def train_on_batch(self, features, batch_labels):
+            return 1.0
+
+        def save_weights(self, path):
+            Path(path).write_bytes(b"synthetic checkpoint")
+
+        def __call__(self, features, training=False):
+            import tensorflow as tf
+
+            return tf.ones((int(features.shape[0]), 26), dtype=tf.float32) / 26.0
+
+    monkeypatch.setattr(adaptive, "load_adaptive_allocation", fake_load_allocation)
+    monkeypatch.setattr(
+        adaptive,
+        "verify_phase_e_data_separation",
+        lambda _: {"dataset_partition_sizes": {"train": 4, "val": 2, "test": 2}},
+    )
+    monkeypatch.setattr(model_module, "load_frozen", lambda _: FakeModel())
+    monkeypatch.setattr(model_module, "build_cnn", FakeModel)
+    source = np.sin(np.linspace(0, 25, 11025 * 4)).astype(np.float32)
+    carrier_partitions = {
+        "rain": {name: source.copy() for name in ("train", "val", "test")}
+    }
+    monkeypatch.setattr(
+        data_module,
+        "load_carrier_splits",
+        lambda _: carrier_partitions,
+    )
+
+    run_dir, run_manifest = adaptive.run_adaptive_experiment(
+        config_path,
+        "synthetic-run",
+    )
+
+    assert run_manifest["status"] == "complete"
+    assert set(run_manifest["actual_budget_by_k"]) == {"0", "1", "4", "8", "16"}
+    assert all(
+        item["actual_update_count"] == 2
+        and item["actual_example_presentations"] == 4
+        for item in run_manifest["actual_budget_by_k"].values()
+    )
+    assert (run_dir / "histories" / "training_history.csv").is_file()
+    assert (run_dir / "evaluation" / "evaluation_predictions.csv").is_file()
+    assert (run_dir / "evaluation" / "paired_frozen_comparison.csv").is_file()
+    assert (run_dir / "evaluation" / "accuracy_vs_k.png").is_file()
+    predictions = __import__("pandas").read_csv(
+        run_dir / "evaluation" / "evaluation_predictions.csv"
+    )
+    reserved_predictions = predictions[
+        predictions["seen_or_unseen"] == "unseen"
+    ]
+    assert set(reserved_predictions["mask_id"]) == set(reserved)
+    assert predictions[
+        (predictions["K"] == 0) & (predictions["condition"] == "seen_masks")
+    ].empty
 
 
 def test_phase_e_data_separation():
@@ -876,7 +1107,6 @@ def test_phase_e_run_manifest_refuses_overwrite(tmp_path):
     # Use the real dataset and model for provenance, but keep output in tmp_path.
     cfg["dataset"] = "artifacts/models/keystroke_dataset.npz"
     cfg["starting_model"] = "artifacts/models/keystroke_cnn.keras"
-    cfg["candidate_bank"] = "artifacts/masks/candidate_bank.npz"
     cfg["allocation_manifest"] = str(tmp_path / "bank_split_manifest.json")
     cfg["k_subsets_manifest"] = str(tmp_path / "k_subsets.json")
     cfg["output_dir"] = str(tmp_path / "runs")
@@ -920,14 +1150,17 @@ def test_adaptive_reporting_handles_k0_seen_mask_unavailable(tmp_path):
     k0_seen = seen[
         (seen.K == 0) & (seen.seen_or_unseen == "seen")
     ]
-    assert k0_seen.empty
+    assert len(k0_seen) == 1
+    assert k0_seen.iloc[0].n_examples == 0
+    assert np.isnan(k0_seen.iloc[0].accuracy)
+    assert not k0_seen.iloc[0].available
     assert set(__import__("pandas").read_csv(paths["accuracy_by_k_mask"]).columns) >= {
         "K", "carrier", "condition", "mask_id",
         "n_examples", "n_correct", "accuracy",
     }
-    assert __import__("pandas").read_csv(paths["summary"]).columns.isin(
-        ["K", "condition", "n_examples", "n_correct", "accuracy"]
-    ).all()
+    assert set([
+        "K", "condition", "n_examples", "n_correct", "accuracy"
+    ]).issubset(__import__("pandas").read_csv(paths["summary"]).columns)
 
 
 def test_adaptive_reporting_plot(tmp_path):
@@ -984,3 +1217,175 @@ def test_qualification_artifact_validation(tmp_path):
     selection_path.write_text(json.dumps(selection), encoding="utf-8")
     with pytest.raises(ValueError, match="candidate-bank hash mismatch"):
         validate_qualification_artifact(selection_path, bank, manifest_path)
+
+
+def test_freeze_owner_confirmed_allocation_without_replacing_provisional(tmp_path):
+    import yaml
+    from acoustic_masking.adaptive import (
+        create_bank_split,
+        freeze_effectiveness_approved_allocation,
+        load_adaptive_allocation,
+    )
+
+    config_path, _, _ = _write_synthetic_adaptive_artifacts(tmp_path)
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    bank_path = config["candidate_bank"]
+    candidate_manifest_path = config["candidate_manifest"]
+    provisional_dir = tmp_path / "provisional"
+    create_bank_split(
+        bank_path,
+        candidate_manifest_path,
+        provisional_dir,
+        seed=42,
+        allow_unqualified=True,
+    )
+    provisional_allocation_path = provisional_dir / "bank_split_manifest.json"
+    provisional_subsets_path = provisional_dir / "k_subsets.json"
+    original_allocation = provisional_allocation_path.read_bytes()
+    original_subsets = provisional_subsets_path.read_bytes()
+
+    config["candidate_eligibility_policy"] = (
+        "defense_owner_confirmed_effectiveness"
+    )
+    config["allow_unqualified"] = False
+    config["allocation_manifest"] = str(tmp_path / "approved_v2.json")
+    config["k_subsets_manifest"] = str(tmp_path / "subsets_v2.json")
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    allocation, subsets = freeze_effectiveness_approved_allocation(
+        config_path,
+        provisional_allocation_path,
+        provisional_subsets_path,
+    )
+    assert provisional_allocation_path.read_bytes() == original_allocation
+    assert provisional_subsets_path.read_bytes() == original_subsets
+    assert allocation["schema_version"] == 2
+    assert allocation["qualification_status"] == "unverified_candidate"
+    assert allocation["formal_admission_status"] == "not_independently_verified"
+    assert allocation["formal_loudness_and_diversity_criteria_verified"] is False
+    assert allocation["experiment_eligible"] is True
+    assert allocation["experiment_ready"] is False
+    assert allocation["effectiveness_screen"]["status"] == (
+        "confirmed_by_defense_owner"
+    )
+    assert allocation["effectiveness_screen"]["additional_admission_scale_applied"] is False
+    assert len(allocation["training_eligible_ids"]) == 24
+    assert len(allocation["reserved_ids"]) == 8
+    assert len(subsets["subsets"]["16"]) == 16
+    loaded_config, loaded_allocation, loaded_subsets = load_adaptive_allocation(
+        config_path
+    )
+    assert loaded_config["allow_unqualified"] is False
+    assert loaded_allocation["allocation_id"] == allocation["allocation_id"]
+    assert loaded_subsets["subsets"] == subsets["subsets"]
+    with pytest.raises(FileExistsError, match="Refusing to replace"):
+        freeze_effectiveness_approved_allocation(
+            config_path,
+            provisional_allocation_path,
+            provisional_subsets_path,
+        )
+
+
+def test_formal_admission_policy_still_requires_selection_artifact(tmp_path):
+    from pathlib import Path
+    import yaml
+    from acoustic_masking.adaptive import load_adaptive_allocation
+
+    config_path, _, _ = _write_synthetic_adaptive_artifacts(tmp_path)
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["candidate_eligibility_policy"] = "formal_admission"
+    config["allow_unqualified"] = False
+    config["qualification_artifact"] = str(tmp_path / "missing-selection.json")
+    allocation_path = Path(config["allocation_manifest"])
+    allocation = json.loads(allocation_path.read_text(encoding="utf-8"))
+    allocation["eligibility_policy"] = "formal_admission"
+    allocation["qualification_status"] = "formally_admitted"
+    allocation["formal_admission_status"] = "verified"
+    allocation["allow_unqualified"] = False
+    allocation_path.write_text(json.dumps(allocation), encoding="utf-8")
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="Missing qualification artifact"):
+        load_adaptive_allocation(config_path)
+
+
+def test_provisional_allocator_uses_separate_no_overwrite_directory(tmp_path):
+    from acoustic_masking.adaptive import prepare_adaptive_allocation
+
+    config_path, allocation_path, subsets_path = (
+        _write_synthetic_adaptive_artifacts(tmp_path)
+    )
+    original_allocation = allocation_path.read_bytes()
+    original_subsets = subsets_path.read_bytes()
+    output_dir = tmp_path / "separate-smoke-allocation"
+    allocation, subsets = prepare_adaptive_allocation(
+        config_path,
+        allow_unqualified=True,
+        output_dir=output_dir,
+    )
+    assert len(allocation["training_eligible_ids"]) == 24
+    assert len(subsets["16"]) == 16
+    assert allocation_path.read_bytes() == original_allocation
+    assert subsets_path.read_bytes() == original_subsets
+    with pytest.raises(FileExistsError, match="Refusing to replace"):
+        prepare_adaptive_allocation(
+            config_path,
+            allow_unqualified=True,
+            output_dir=output_dir,
+        )
+
+
+def test_reserved_population_and_frozen_pairing_are_consistent():
+    import pandas as pd
+    from acoustic_masking.adaptive import (
+        paired_adaptive_comparison,
+        verify_reserved_evaluation_population,
+    )
+
+    reserved_ids = [f"reserved_{index}" for index in range(8)]
+    rows = []
+    for k in (0, 1, 4, 8, 16):
+        for mask_id in reserved_ids:
+            for model_id, correct in (
+                ("frozen_original", True),
+                ("adaptive", False),
+            ):
+                rows.append({
+                    "K": k,
+                    "carrier": "rain",
+                    "condition": "reserved_unseen_masks",
+                    "seen_or_unseen": "unseen",
+                    "mask_id": mask_id,
+                    "sample_id": int(mask_id.split("_")[1]),
+                    "repeat": 0,
+                    "model_id": model_id,
+                    "true_label": 0,
+                    "predicted_label": 0 if correct else 1,
+                    "correct": correct,
+                })
+    predictions = pd.DataFrame(rows)
+    result = verify_reserved_evaluation_population(
+        predictions,
+        reserved_ids,
+    )
+    assert result["k_values"] == [0, 1, 4, 8, 16]
+    paired = paired_adaptive_comparison(predictions)
+    assert len(paired) == 5 * 8
+    assert set(paired["n_pairs"]) == {1}
+    assert set(paired["accuracy_difference"]) == {-1.0}
+    incomplete = predictions.drop(
+        predictions.index[
+            (predictions.K == 16)
+            & (predictions.mask_id == reserved_ids[0])
+            & (predictions.model_id == "adaptive")
+        ][0]
+    )
+    with pytest.raises(ValueError, match="do not cover the same paired inputs"):
+        paired_adaptive_comparison(incomplete)
+
+    invalid = predictions.copy()
+    invalid.loc[
+        (invalid.K == 16) & (invalid.mask_id == reserved_ids[0]),
+        "mask_id",
+    ] = "not_reserved"
+    with pytest.raises(ValueError, match="Reserved mask population differs"):
+        verify_reserved_evaluation_population(invalid, reserved_ids)

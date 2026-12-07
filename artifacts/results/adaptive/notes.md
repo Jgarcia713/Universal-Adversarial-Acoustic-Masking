@@ -2,16 +2,19 @@
 
 ## Phase C
 
-The main adaptive configuration is `configs/adaptive_attack.yaml`. The 100-update budget
-is preliminary and is not supported by existing experimental evidence. It is only a
-bounded infrastructure setting.
+The main adaptive configuration is `configs/adaptive_attack.yaml`. It now defines a
+fixed 100-epoch protocol; the former 100-update setting was not equivalent and is not
+used by the production run.
 
-The current candidate bank remains unqualified. The main configuration therefore keeps
-`allow_unqualified: false`. `configs/adaptive_smoke.yaml` is the separate explicit
-provisional smoke-test configuration.
+The defense owner confirmed that all 32 raw candidate masks passed the effectiveness
+screen at the historical residual gains. The production config records this explicit
+eligibility policy as `defense_owner_confirmed_effectiveness`; it does not mark the bank
+formally admitted. The candidate bank hash and every waveform hash remain validated.
+`allow_unqualified: false` is preserved, and a separate `provisional_infrastructure_only`
+policy remains available only through `configs/adaptive_smoke.yaml`.
 
-The allocation and K-subset JSON files already generated in this directory must not be
-replaced or qualified automatically.
+The original provisional allocation files are preserved. The approved experiment uses
+separate versioned files, `bank_split_manifest_v2.json` and `k_subsets_v2.json`.
 
 ## Phase D
 
@@ -26,8 +29,9 @@ Phase D reuses:
 - `acoustic_masking.preprocessing.LogMel`
 - `acoustic_masking.models.load_frozen`
 
-The new pipeline function only validates and composes waveforms. It does not train an
-adaptive classifier or change defensive masks.
+The smoke pipeline validates and composes waveforms without training. The controlled
+runner uses the same helpers for training and evaluation and never changes defensive
+masks.
 
 The selected clipping policy for new adaptive comparisons is `clip_mixtures: true`.
 It applies the existing `[-1, 1]` waveform clip convention consistently to K=0, seen
@@ -59,26 +63,45 @@ normal loading first and, only for this compatibility case, reconstructs the rep
 `build_cnn()` and loads the `model.weights.h5` contents from the saved `.keras` archive
 without changing the artifact.
 
-## Phase E readiness
+## Phase E methodology
 
-Before fixed-budget adaptive training, the team must confirm:
+The proposed fixed run budget is 100 epochs over the fixed 2,275-recording training
+partition, batch size 32, with the final partial batch retained. An epoch means one
+complete traversal of the training recordings in a newly shuffled order; it is 72
+optimizer updates and 2,275 example presentations. The fixed budget is therefore
+7,200 updates and 227,500 presentations per K condition. Presentations include
+repeated visits to the same recordings; the independent recording count remains 2,275.
+The 100-epoch choice is within the defense owner's suggested 80–120 epoch range, not
+the old preliminary 100-update value. It is a proposed fixed protocol, not an
+empirically proven optimum; confirm it before production execution. The same counts,
+optimizer, batch size, seed, and initialization are applied to every K.
 
-- whether the 100-update budget is acceptable or provide an evidence-based update count
-- whether the 24/8 allocation may be used only after mask qualification evidence exists
-- model-copy and initialization policy for every K condition
-- a fixed optimizer and batch-size policy
-- a fixed checkpoint rule based only on the validation split
-- exact update and example counts per run
-- which subset seed and training-mask ordering each run uses
-- separate training, validation, and fixed reserved evaluation examples
-- whether seen-mask evaluation samples masks from the model's K subset only
-- provenance and hashes for model, dataset, candidate bank, allocation, and environment
-- per-run history and aggregate CSV/plot output locations
-- automated tests that prove the fixed budget and reserved-mask exclusion
+Each condition starts from the original frozen CNN's saved weights and trains an
+independent copy with Adam at learning rate 0.001. For every epoch, carrier identities
+are sampled as evenly as possible across the configured carriers and then shuffled;
+each K>0 condition cycles uniformly through its K training masks. Validation uses the
+validation keystroke partition, the validation carrier partition, and only that K
+condition's eligible masks (K=0 remains carrier-only). The checkpoint is the lowest
+validation-loss model over the fixed 100 epochs; validation never uses the reserved
+masks. The reserved-mask results are only evaluated after the checkpoint is selected.
 
-The prepared dataset and original CNN are now available. The candidate bank remains
-unqualified and must not be promoted to the main experimental bank until the defense
-owner supplies qualification/admission evidence.
+The fixed-budget verifier derives updates using
+`ceil(training_recordings / batch_size) * epoch_count` and derives presentations from
+`training_recordings * epoch_count`. It records the actual values for each K and
+rejects mismatches. The nominal keystroke test partition is development evaluation,
+not an independent recording-session holdout.
+
+Carrier source partitions are now explicitly separated: `train` for fitting, `val`
+for checkpoint selection, and `test` for evaluation. Carrier RMS and residual settings
+remain rain 0.005 / gain 1.0, fan 0.010 / gain 0.75, wind 0.010 / gain 1.0; playback
+scale is 0.90. Candidate waveforms are raw residuals, and gain and playback scale are
+applied exactly once. New comparisons share `clip_mixtures: true`; this differs from
+the historical unclipped paired evaluation, so historical accuracies are not
+automatically interchangeable.
+
+Owner-confirmed effectiveness makes the candidate bank eligible for this experiment.
+It does not establish formal loudness/diversity admission; that evidence remains
+unverified and is recorded separately in the allocation manifest.
 
 ## Phase E controls
 
@@ -93,42 +116,53 @@ The fixed-budget infrastructure now has explicit accounting helpers:
 - checkpoint path provenance
 - no-overwrite run directories
 
-The 100-update production value remains preliminary. It is not a final experimental
-budget. A future selected budget must use permitted development data and must be frozen
-before reserved-mask evaluation and checkpoint decisions.
+The production budget is fixed at 100 epochs. Any future budget change requires team
+approval and must be justified using permitted training/validation data before
+reserved-mask evaluation.
 
 Model initialization is explicitly recorded as `restore_original_saved_weights`.
-Every condition must start from the same original CNN weights. The optimizer is Adam,
-batch size is 32, and mixtures use the shared `clip_mixtures: true` policy.
+Every condition must start from the same original CNN weights. The optimizer is Adam, batch size is 32, and mixtures use the shared
+`clip_mixtures: true` policy.
 
-Run manifests will contain model, dataset, bank, allocation, K-subset, configuration,
-environment, and artifact-path provenance. Different K/seed runs require unique output
-directories and must refuse overwrite.
+Run manifests contain model, dataset, bank, allocation, K-subset, configuration,
+environment, configured/actual budget, protected-source hashes, and artifact-path
+provenance. Different K/seed runs require unique output directories and refuse overwrite.
 
-## Qualification evidence still required
+## Eligibility and formal admission
 
-The defense owner must provide a versioned admission artifact, for example
-`selection.json`, containing:
+The owner confirmation is a permitted effectiveness-screen eligibility basis for this
+specific experiment. It is not independent verification of the formal loudness and
+diversity admission criteria. The versioned allocation therefore keeps
+`qualification_status: unverified_candidate`, records
+`effectiveness_screen.status: confirmed_by_defense_owner`, and records
+`formal_admission_status: not_independently_verified`. It does not contain fabricated
+measurements or a generated `selection.json`. Its 24 training IDs and eight reserved IDs
+are deterministic, balanced by initialization, and cover the 32 raw candidates; K
+subsets are nested and the original provisional files remain unchanged.
 
-- qualified mask IDs
-- per-mask residual and playback gain
-- qualification/effectiveness policy
-- per-carrier results
-- diversity/admission decisions
-- mask and source-bank hashes
-- allocation or selection seed
-- 24/8 or otherwise justified train/reserved split
+If a workflow explicitly requires formal admission, the defense owner must supply the
+existing mask-bank workflow's `selection.json` (or compatible versioned artifact) with
+the expected candidate-bank hash, admitted mask IDs/gains, passing scales, rejected
+similarity records, paired setup, per-carrier effectiveness results, and diversity and
+admission decisions. `adaptive-qualification` validates that existing evidence and
+does not create it. Formal-admission configs remain a separate strict policy.
 
-Until that evidence exists, `allow_unqualified: false` must remain in the production
-configuration and no full adaptive training run should be interpreted as a result for
-an admitted mask bank.
+Raw NPZ residual waveforms are used as raw residuals. The adaptive mixture applies the
+configured per-carrier residual gain and playback scale once; it does not apply the
+mask-bank admission scale a second time. Historical carrier RMS targets are rain
+0.005, fan 0.010, and wind 0.010; historical residual gains are rain/wind 1.0 and fan
+0.75, with playback scale 0.90.
+
+New comparisons share `clip_mixtures: true`. Historical paired evaluation uses
+`clip_mixtures: false`; results from the clipped and unclipped policies are not
+automatically interchangeable.
 
 ## Final readiness status
 
 Implemented:
 
 - input, dataset, split, mask, allocation and model validation
-- fixed 24/8 provisional allocation manifests
+- separate provisional and owner-confirmed versioned 24/8 allocation manifests
 - Phase C configuration and allocation CLI
 - shared K=0 and residual mixing
 - K=0/K=1 numerical parity tests
@@ -138,20 +172,25 @@ Implemented:
 - fixed-budget accounting
 - data-separation and reserved-mask checks
 - unique run-manifest and no-overwrite helpers
-- synthetic clean, carrier-only, seen, unseen and per-mask/per-carrier aggregation
+- synthetic clean, carrier-only, seen, reserved, per-mask/per-carrier, and paired
+  frozen-reference reporting
+- explicit unavailable K=0 seen-mask row and unique-recording/repeated-measure counts
 - accuracy-versus-K plotting
 - qualification artifact validation
+- versioned owner-confirmed effectiveness allocation based on the unchanged provisional
+  24/8 split
 
 Not implemented or not executed:
 
-- adaptive classifier fitting and K=0/1/4/8/16 training
-- actual seen/unseen experimental evaluation
-- a full accuracy-versus-K curve
-- qualification evidence for the 32 candidate masks
-- final experimental budget selection
+- production 100-epoch K=0/1/4/8/16 research run
+- actual research measurements from the approved experiment
+- defense-owner/team confirmation of the proposed 100-epoch budget
+- formal qualification evidence for the 32 candidate masks (not required by the
+  explicitly configured owner-confirmed eligibility policy; required for a formal
+  admission workflow)
 
-The qualification validator expects an existing `selection.json` generated in the
-mask-bank workflow, or a compatible artifact, with:
+The formal qualification validator expects an existing `selection.json` generated in
+the mask-bank workflow, or a compatible artifact, with:
 
 - `candidate_bank_sha256`
 - `bank_sha256`
@@ -169,12 +208,114 @@ Supported infrastructure commands:
 
 ```powershell
 python -m acoustic_masking adaptive-check --config configs/adaptive_attack.yaml
-python -m acoustic_masking adaptive-allocate --config configs/adaptive_attack.yaml --allow-unqualified
+python -m acoustic_masking adaptive-allocate --config configs/adaptive_smoke.yaml --allow-unqualified --output-dir artifacts/results/adaptive/smoke_allocation
+python -m acoustic_masking adaptive-freeze-allocation --config configs/adaptive_attack.yaml --provisional-allocation artifacts/results/adaptive/bank_split_manifest.json --provisional-subsets artifacts/results/adaptive/k_subsets.json
 python -m acoustic_masking adaptive-smoke --config configs/adaptive_smoke.yaml
 python -m acoustic_masking adaptive-qualification --selection <selection.json>
-python -m acoustic_masking adaptive-report --predictions <predictions.csv> --out <output-directory>
+python -m acoustic_masking adaptive-run --config configs/adaptive_attack.yaml --run-name <unique-run-name>
+python -m acoustic_masking adaptive-report --config configs/adaptive_attack.yaml --predictions <predictions.csv> --out <unique-output-directory>
 ```
 
-The qualification command currently correctly fails because no admission artifact
-exists at `artifacts/masks/selection.json`. The adaptive-report command requires
-completed real prediction records and does not generate measurements.
+The provisional allocation command requires a new `--output-dir` and refuses to
+replace existing files. The shown smoke directory is separate from the approved
+production allocation.
+
+`adaptive-check` validates the versioned production allocation against the local
+candidate-bank and candidate-manifest hashes. The formal qualification command still
+fails if no admission artifact is supplied. `adaptive-report` requires completed
+prediction records and the full reserved-mask population across every configured K;
+it does not train models or generate measurements. The original nominal `test` split
+is a historical development evaluation, not a pristine final holdout. The report
+records unique keystroke recordings separately from repeated mask/carrier predictions.
+
+### Allocation readiness flag
+
+The v2 allocation deliberately remains immutable and reports
+`experiment_ready: false`. Its stored `readiness_blockers` say the final fixed budget
+had not been selected when that allocation snapshot was created. The current config
+now supplies a proposed 100-epoch budget, while the allocation independently reports
+`experiment_eligible: true` under `defense_owner_confirmed_effectiveness`. These fields
+are not contradictory: eligibility is based on the owner's effectiveness-screen
+confirmation; formal admission remains unverified. The runner validates that policy,
+the exact gains/playback settings, allocation hashes and deterministic split, and does
+not require `selection.json` under this policy. The false readiness field is not
+rewritten or treated as formal-admission evidence.
+
+### Expected run output and status
+
+The production command creates a new directory at
+`artifacts/results/adaptive/<run-name>/` (or
+`<output-root>/<run-name>/` when `--output-root` is supplied):
+
+```text
+<run-name>/
+  run_manifest.json
+  config.yaml
+  environment.json
+  models/
+    adaptive_k<K>_seed<seed>.weights.h5
+    adaptive_k<K>_seed<seed>.json
+  histories/
+    adaptive_k<K>_seed<seed>.csv
+    training_history.csv
+  evaluation/
+    evaluation_predictions.csv
+    summary.csv
+    accuracy_by_k_carrier.csv
+    accuracy_by_k_mask.csv
+    seen_unseen_accuracy.csv
+    paired_frozen_comparison.csv
+    report_metadata.json
+    accuracy_vs_k.png
+```
+
+`run_manifest.json` status `complete` means all configured K conditions finished,
+fixed-budget checks passed, protected input hashes were unchanged, and report files
+were written. `running` means execution is in progress or was interrupted; it is
+incomplete and must not be reported as a result. A caught error records `failed` plus
+the error type/message; partial checkpoints/history may remain, but the run is not
+complete. Run names are never reused or overwritten.
+
+## Remaining experiment execution
+
+The `adaptive-run` command is implemented. It creates a unique run directory, snapshots
+configuration and environment, starts a copy of the original CNN for each K, trains
+for the fixed budget, selects checkpoints on validation loss, evaluates clean,
+carrier-only, seen, and the same reserved masks against the frozen reference, and
+writes prediction-level and summary outputs. It verifies source artifact hashes and
+records actual updates/presentations and checkpoint hashes.
+
+No production adaptive training or research evaluation has been executed yet. Before
+running it, confirm the proposed 100-epoch budget and available CPU/GPU runtime. Formal
+admission artifacts remain unavailable, but the explicit owner-confirmed effectiveness
+policy is the configured eligibility basis for this study. No stronger-CNN replication
+is required for the primary proof of concept.
+
+## Verification for the owner-confirmed configuration
+
+On 2026-12-06, the adaptive suite completed with 58 passed, 0 failed, and 0 skipped;
+the complete repository suite completed with 72 passed, 0 failed, and 0 skipped.
+Both used a unique writable directory under Windows `%TEMP%` via pytest
+`--basetemp`. The adaptive suite emitted two Keras optimizer-state warnings during
+frozen inference. The full suite emitted those same two warnings plus 17 NumPy/Keras
+deprecation warnings. A direct restore verification confirmed 26 finite model weight
+arrays and historical prediction equivalence on 488 examples (0 prediction mismatches,
+maximum confidence difference `1.11e-16`). The optimizer warning concerns unused saved
+optimizer slots, not the restored CNN weights; each adaptive model uses a fresh Adam
+optimizer after copying the original CNN weights.
+
+`adaptive-check` succeeded against the versioned production allocation: 32 total masks,
+24 training-eligible, eight reserved, K cardinalities 0/1/4/8/16, matching bank and
+manifest provenance, and matching raw waveform hashes. The 24/8 split is balanced
+(12 zero-initialized and 12 random-initialized for training; four of each reserved),
+disjoint, complete, deterministic, and its K subsets are nested.
+
+`adaptive-smoke` succeeded on the authorized local artifacts: waveform tensor
+`[4, 11025] float32`, features `[4, 64, 50, 1]`, classifier output `[4, 26]`,
+unchanged labels `[7, 20, 4, 18]`, finite outputs, clipping enabled, playback scale
+0.90, frozen original CNN, and maximum probability-sum deviation
+`1.1920928955078125e-07`.
+
+These are infrastructure and synthetic reporting checks only. No adaptive model was
+trained, no K-sweep accuracy was measured, and no experimental measurements are
+present in the report inputs.

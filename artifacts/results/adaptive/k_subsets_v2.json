@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "allocation_id": "adaptive-k-recovery-effectiveness-confirmed-v2",
+  "allocation_seed": 42,
+  "source_allocation_sha256": "6f98df257087e00108c869ad92ebaf5e4a14be679d9992798788b3c7e9e2bd56",
+  "subsets": {
+    "0": [],
+    "1": [
+      "random_2103"
+    ],
+    "4": [
+      "random_2103",
+      "zero_1104",
+      "zero_1102",
+      "random_2110"
+    ],
+    "8": [
+      "random_2103",
+      "zero_1104",
+      "zero_1102",
+      "random_2110",
+      "zero_303",
+      "random_2102",
+      "zero_1105",
+      "zero_1103"
+    ],
+    "16": [
+      "random_2103",
+      "zero_1104",
+      "zero_1102",
+      "random_2110",
+      "zero_303",
+      "random_2102",
+      "zero_1105",
+      "zero_1103",
+      "zero_202",
+      "random_2108",
+      "random_202",
+      "random_2106",
+      "random_2112",
+      "random_2111",
+      "zero_1107",
+      "zero_1108"
+    ]
+  }
+}

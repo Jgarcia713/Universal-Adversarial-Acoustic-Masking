@@ -53,6 +53,20 @@ def phase_shift_batch(waveform, phases, n_samples=N_SAMPLES):
     phases = np.asarray(phases, dtype=np.int64).reshape(-1)
     return wave[(np.arange(n_samples)[None,:]-phases[:,None]) % n_samples]
 
+def phase_shift_waveforms_batch(waveforms, phases, n_samples=N_SAMPLES):
+    """Apply one circular phase offset to each waveform in a batch."""
+    waves = np.asarray(waveforms, dtype=np.float32)
+    phases = np.asarray(phases, dtype=np.int64).reshape(-1)
+    if waves.ndim != 2 or waves.shape[1] != n_samples:
+        raise ValueError(f"Expected waveform batch with shape [B, {n_samples}]")
+    if len(phases) != len(waves):
+        raise ValueError("One phase offset is required per waveform")
+    indices = (
+        np.arange(n_samples, dtype=np.int64)[None, :]
+        - phases[:, None]
+    ) % n_samples
+    return np.take_along_axis(waves, indices, axis=1)
+
 def scale_to_budget(waveform, target_rms=0.0012, max_peak=0.0024):
     """Uniform scaling (shape-preserving), reproducing original-UAP baseline."""
     wave = np.asarray(waveform, dtype=np.float32).reshape(-1)

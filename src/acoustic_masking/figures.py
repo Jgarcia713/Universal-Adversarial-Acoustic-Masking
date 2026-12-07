@@ -78,9 +78,11 @@ def plot_accuracy_vs_k(seen_unseen_csv,output=None):
         raise ValueError("Seen/unseen summary CSV is missing required columns")
     df=df[df.n_examples.gt(0)].copy()
     fig,ax=plt.subplots(figsize=(7,4.5))
-    for condition,group in df.groupby("seen_or_unseen",sort=False):
+    group_columns=[c for c in ("model_id","carrier","seen_or_unseen") if c in df.columns]
+    for key,group in df.groupby(group_columns,sort=False):
         group=group.sort_values("K")
-        ax.plot(group.K,group.accuracy,marker="o",label=condition)
+        label=" / ".join(map(str,key if isinstance(key,tuple) else (key,)))
+        ax.plot(group.K,group.accuracy,marker="o",label=label)
     ax.set_xlabel("Number of known training masks (K)")
     ax.set_ylabel("Letter accuracy")
     ax.set_ylim(0,1)

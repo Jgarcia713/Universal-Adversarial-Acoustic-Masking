@@ -1,0 +1,484 @@
+{
+  "run_name": "adaptive-k-sweep-20261206-201731",
+  "experiment_id": "adaptive_k_recovery",
+  "qualification_status": "unverified_candidate",
+  "formal_admission_status": "not_independently_verified",
+  "eligibility_policy": "defense_owner_confirmed_effectiveness",
+  "experiment_eligible": true,
+  "allocation_experiment_ready": false,
+  "experiment_ready": false,
+  "run_policy_ready": true,
+  "starting_model": {
+    "path": "artifacts/models/keystroke_cnn.keras",
+    "sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e"
+  },
+  "dataset": {
+    "path": "artifacts/models/keystroke_dataset.npz",
+    "sha256": "ca37915ea1867d68cb49e5072d6b5ed6c4de0e5b13cf5407df55f42b1fc31c75"
+  },
+  "candidate_bank": {
+    "path": "artifacts/masks/candidate_bank.npz",
+    "sha256": "f99e4199d3a8bcb4eee7da781a95128c5fb4f679f21e23ae8cee1e716407401a"
+  },
+  "candidate_manifest": {
+    "path": "artifacts/masks/candidate_bank_manifest.json",
+    "sha256": "df363bd15f8c47f0e2db0b8bc4c62e4f446de24286eedf1a7dcef0a5ecc21cff"
+  },
+  "allocation_manifest_sha256": "6f98df257087e00108c869ad92ebaf5e4a14be679d9992798788b3c7e9e2bd56",
+  "k_subsets_manifest_sha256": "754c5f41477fe5c9b12cc73e86168a1209e486557273e79e1a0395d4010fbf1b",
+  "allocation_id": "adaptive-k-recovery-effectiveness-confirmed-v2",
+  "allocation_seed": 42,
+  "training_eligible_mask_ids": [
+    "random_2103",
+    "zero_1104",
+    "zero_1102",
+    "random_2110",
+    "zero_303",
+    "random_2102",
+    "zero_1105",
+    "zero_1103",
+    "zero_202",
+    "random_2108",
+    "random_202",
+    "random_2106",
+    "random_2112",
+    "random_2111",
+    "zero_1107",
+    "zero_1108",
+    "zero_101",
+    "zero_1109",
+    "zero_1112",
+    "random_2105",
+    "random_404",
+    "random_2101",
+    "random_101",
+    "zero_1101"
+  ],
+  "reserved_mask_ids": [
+    "zero_1106",
+    "random_2104",
+    "zero_1110",
+    "zero_1111",
+    "random_303",
+    "zero_404",
+    "random_2107",
+    "random_2109"
+  ],
+  "configured_budget": {
+    "budget_unit": "epochs",
+    "epoch_count": 100,
+    "steps_per_epoch": 72,
+    "training_examples_per_epoch": 2275,
+    "configured_update_count": 7200,
+    "configured_batch_size": 32,
+    "expected_example_presentations": 227500,
+    "preliminary": false
+  },
+  "dataset_partition_identity": {
+    "training": "train",
+    "validation": "val",
+    "evaluation": "test",
+    "evaluation_role": "historical_development_evaluation"
+  },
+  "config": {
+    "experiment_id": "adaptive_k_recovery",
+    "starting_model": "artifacts/models/keystroke_cnn.keras",
+    "dataset": "artifacts/models/keystroke_dataset.npz",
+    "candidate_bank": "artifacts/masks/candidate_bank.npz",
+    "candidate_manifest": "artifacts/masks/candidate_bank_manifest.json",
+    "allocation_manifest": "artifacts/results/adaptive/bank_split_manifest_v2.json",
+    "k_subsets_manifest": "artifacts/results/adaptive/k_subsets_v2.json",
+    "candidate_eligibility_policy": "defense_owner_confirmed_effectiveness",
+    "k_values": [
+      0,
+      1,
+      4,
+      8,
+      16
+    ],
+    "allocation_seed": 42,
+    "training_seed": 42,
+    "validation_seed": 20261117,
+    "training_budget": {
+      "model_initialization": "restore_original_saved_weights",
+      "budget_unit": "epochs",
+      "epoch_count": 100,
+      "fixed_total_training_examples": true,
+      "preliminary": false,
+      "drop_remainder": false,
+      "batch_size": 32,
+      "optimizer": "adam",
+      "learning_rate": 0.001,
+      "checkpoint": "best_val_loss",
+      "checkpoint_data": "validation_split_and_training_eligible_masks"
+    },
+    "carriers": {
+      "rain": "artifacts/carriers/rain.wav",
+      "fan": "artifacts/carriers/fan.wav",
+      "wind": "artifacts/carriers/wind.wav"
+    },
+    "carrier_config": {
+      "rain": {
+        "carrier_rms": 0.005,
+        "residual_gain": 1.0
+      },
+      "fan": {
+        "carrier_rms": 0.01,
+        "residual_gain": 0.75
+      },
+      "wind": {
+        "carrier_rms": 0.01,
+        "residual_gain": 1.0
+      }
+    },
+    "carrier_sampling": {
+      "distribution": "uniform",
+      "training_source_split": "train",
+      "validation_source_split": "val",
+      "evaluation_source_split": "test",
+      "playback_scale": 0.9,
+      "clip_mixtures": true
+    },
+    "keystroke_splits": {
+      "training": "train",
+      "validation": "val",
+      "evaluation": "test"
+    },
+    "evaluation": {
+      "repeats": 1,
+      "seed": 20261116,
+      "conditions": [
+        "clean",
+        "carrier_only",
+        "seen_masks",
+        "reserved_unseen_masks"
+      ],
+      "reference_model_id": "frozen_original",
+      "nominal_dataset_split": "test",
+      "dataset_split_role": "historical_development_evaluation"
+    },
+    "allow_unqualified": false,
+    "output_dir": "artifacts/results/adaptive"
+  },
+  "metadata": {
+    "status": "running"
+  },
+  "artifact_paths": {
+    "model": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models",
+    "history": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\histories\\training_history.csv",
+    "evaluation": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\evaluation",
+    "predictions": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\evaluation\\evaluation_predictions.csv",
+    "accuracy_vs_k_plot": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\evaluation\\accuracy_vs_k.png"
+  },
+  "status": "complete",
+  "data_separation": {
+    "dataset_partition_sizes": {
+      "train": 2275,
+      "val": 487,
+      "test": 488
+    },
+    "reserved_mask_ids": [
+      "random_2104",
+      "random_2107",
+      "random_2109",
+      "random_303",
+      "zero_1106",
+      "zero_1110",
+      "zero_1111",
+      "zero_404"
+    ],
+    "training_mask_count": 24,
+    "carrier_sampling": {
+      "distribution": "uniform",
+      "training_source_split": "train",
+      "validation_source_split": "val",
+      "evaluation_source_split": "test",
+      "playback_scale": 0.9,
+      "clip_mixtures": true
+    },
+    "keystroke_splits": {
+      "training": "train",
+      "validation": "val",
+      "evaluation": "test"
+    }
+  },
+  "checkpoint_provenance": [
+    {
+      "K": 0,
+      "model_id": "adaptive_k0_seed42",
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint_path": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k0_seed42.weights.h5",
+      "checkpoint_sha256": "1d6e5377451cfb70f126ff40edbe843371455fc0370e15262021107a9a96a658",
+      "checkpoint_policy": "best_val_loss",
+      "checkpoint_epoch": 46,
+      "checkpoint_validation_loss": 0.01856895141452543,
+      "validation_split": "val",
+      "training_mask_ids": [],
+      "reserved_mask_ids_excluded": [
+        "zero_1106",
+        "random_2104",
+        "zero_1110",
+        "zero_1111",
+        "random_303",
+        "zero_404",
+        "random_2107",
+        "random_2109"
+      ],
+      "configured_budget": {
+        "budget_unit": "epochs",
+        "epoch_count": 100,
+        "steps_per_epoch": 72,
+        "training_examples_per_epoch": 2275,
+        "configured_update_count": 7200,
+        "configured_batch_size": 32,
+        "expected_example_presentations": 227500
+      },
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500
+    },
+    {
+      "K": 1,
+      "model_id": "adaptive_k1_seed42",
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint_path": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k1_seed42.weights.h5",
+      "checkpoint_sha256": "e085df559f8356d323e4b136020469eb2080b46d85b5765fef4a81f91add3621",
+      "checkpoint_policy": "best_val_loss",
+      "checkpoint_epoch": 78,
+      "checkpoint_validation_loss": 0.015670549818825295,
+      "validation_split": "val",
+      "training_mask_ids": [
+        "random_2103"
+      ],
+      "reserved_mask_ids_excluded": [
+        "zero_1106",
+        "random_2104",
+        "zero_1110",
+        "zero_1111",
+        "random_303",
+        "zero_404",
+        "random_2107",
+        "random_2109"
+      ],
+      "configured_budget": {
+        "budget_unit": "epochs",
+        "epoch_count": 100,
+        "steps_per_epoch": 72,
+        "training_examples_per_epoch": 2275,
+        "configured_update_count": 7200,
+        "configured_batch_size": 32,
+        "expected_example_presentations": 227500
+      },
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500
+    },
+    {
+      "K": 4,
+      "model_id": "adaptive_k4_seed42",
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint_path": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k4_seed42.weights.h5",
+      "checkpoint_sha256": "69e45b300ecab25887db9a7255930b633031a41f06dc65d4fe123bb19a5b137d",
+      "checkpoint_policy": "best_val_loss",
+      "checkpoint_epoch": 86,
+      "checkpoint_validation_loss": 0.009185812413168095,
+      "validation_split": "val",
+      "training_mask_ids": [
+        "random_2103",
+        "zero_1104",
+        "zero_1102",
+        "random_2110"
+      ],
+      "reserved_mask_ids_excluded": [
+        "zero_1106",
+        "random_2104",
+        "zero_1110",
+        "zero_1111",
+        "random_303",
+        "zero_404",
+        "random_2107",
+        "random_2109"
+      ],
+      "configured_budget": {
+        "budget_unit": "epochs",
+        "epoch_count": 100,
+        "steps_per_epoch": 72,
+        "training_examples_per_epoch": 2275,
+        "configured_update_count": 7200,
+        "configured_batch_size": 32,
+        "expected_example_presentations": 227500
+      },
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500
+    },
+    {
+      "K": 8,
+      "model_id": "adaptive_k8_seed42",
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint_path": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k8_seed42.weights.h5",
+      "checkpoint_sha256": "d1ae93467bd3b06d05e7bd626f42a1add4337d03f94778a03e32c33d98a90ed5",
+      "checkpoint_policy": "best_val_loss",
+      "checkpoint_epoch": 74,
+      "checkpoint_validation_loss": 0.009272514163047864,
+      "validation_split": "val",
+      "training_mask_ids": [
+        "random_2103",
+        "zero_1104",
+        "zero_1102",
+        "random_2110",
+        "zero_303",
+        "random_2102",
+        "zero_1105",
+        "zero_1103"
+      ],
+      "reserved_mask_ids_excluded": [
+        "zero_1106",
+        "random_2104",
+        "zero_1110",
+        "zero_1111",
+        "random_303",
+        "zero_404",
+        "random_2107",
+        "random_2109"
+      ],
+      "configured_budget": {
+        "budget_unit": "epochs",
+        "epoch_count": 100,
+        "steps_per_epoch": 72,
+        "training_examples_per_epoch": 2275,
+        "configured_update_count": 7200,
+        "configured_batch_size": 32,
+        "expected_example_presentations": 227500
+      },
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500
+    },
+    {
+      "K": 16,
+      "model_id": "adaptive_k16_seed42",
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint_path": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k16_seed42.weights.h5",
+      "checkpoint_sha256": "0317c2bc8b0253705eb3ed5659810f0313d79a564a6008ef2a6eeadff6487d3f",
+      "checkpoint_policy": "best_val_loss",
+      "checkpoint_epoch": 94,
+      "checkpoint_validation_loss": 0.014435537250536163,
+      "validation_split": "val",
+      "training_mask_ids": [
+        "random_2103",
+        "zero_1104",
+        "zero_1102",
+        "random_2110",
+        "zero_303",
+        "random_2102",
+        "zero_1105",
+        "zero_1103",
+        "zero_202",
+        "random_2108",
+        "random_202",
+        "random_2106",
+        "random_2112",
+        "random_2111",
+        "zero_1107",
+        "zero_1108"
+      ],
+      "reserved_mask_ids_excluded": [
+        "zero_1106",
+        "random_2104",
+        "zero_1110",
+        "zero_1111",
+        "random_303",
+        "zero_404",
+        "random_2107",
+        "random_2109"
+      ],
+      "configured_budget": {
+        "budget_unit": "epochs",
+        "epoch_count": 100,
+        "steps_per_epoch": 72,
+        "training_examples_per_epoch": 2275,
+        "configured_update_count": 7200,
+        "configured_batch_size": 32,
+        "expected_example_presentations": 227500
+      },
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500
+    }
+  ],
+  "actual_budget_by_k": {
+    "0": {
+      "budget_unit": "epochs",
+      "epoch_count": 100,
+      "steps_per_epoch": 72,
+      "training_examples_per_epoch": 2275,
+      "configured_update_count": 7200,
+      "configured_batch_size": 32,
+      "expected_example_presentations": 227500,
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500,
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k0_seed42.weights.h5"
+    },
+    "1": {
+      "budget_unit": "epochs",
+      "epoch_count": 100,
+      "steps_per_epoch": 72,
+      "training_examples_per_epoch": 2275,
+      "configured_update_count": 7200,
+      "configured_batch_size": 32,
+      "expected_example_presentations": 227500,
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500,
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k1_seed42.weights.h5"
+    },
+    "4": {
+      "budget_unit": "epochs",
+      "epoch_count": 100,
+      "steps_per_epoch": 72,
+      "training_examples_per_epoch": 2275,
+      "configured_update_count": 7200,
+      "configured_batch_size": 32,
+      "expected_example_presentations": 227500,
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500,
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k4_seed42.weights.h5"
+    },
+    "8": {
+      "budget_unit": "epochs",
+      "epoch_count": 100,
+      "steps_per_epoch": 72,
+      "training_examples_per_epoch": 2275,
+      "configured_update_count": 7200,
+      "configured_batch_size": 32,
+      "expected_example_presentations": 227500,
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500,
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k8_seed42.weights.h5"
+    },
+    "16": {
+      "budget_unit": "epochs",
+      "epoch_count": 100,
+      "steps_per_epoch": 72,
+      "training_examples_per_epoch": 2275,
+      "configured_update_count": 7200,
+      "configured_batch_size": 32,
+      "expected_example_presentations": 227500,
+      "actual_update_count": 7200,
+      "actual_example_presentations": 227500,
+      "starting_model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+      "checkpoint": "artifacts\\results\\adaptive\\adaptive-k-sweep-20261206-201731\\models\\adaptive_k16_seed42.weights.h5"
+    }
+  },
+  "protected_source_hashes": {
+    "artifacts/models/keystroke_cnn.keras": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+    "artifacts/models/keystroke_dataset.npz": "ca37915ea1867d68cb49e5072d6b5ed6c4de0e5b13cf5407df55f42b1fc31c75",
+    "artifacts/masks/candidate_bank.npz": "f99e4199d3a8bcb4eee7da781a95128c5fb4f679f21e23ae8cee1e716407401a",
+    "artifacts/masks/candidate_bank_manifest.json": "df363bd15f8c47f0e2db0b8bc4c62e4f446de24286eedf1a7dcef0a5ecc21cff",
+    "artifacts/results/adaptive/bank_split_manifest_v2.json": "6f98df257087e00108c869ad92ebaf5e4a14be679d9992798788b3c7e9e2bd56",
+    "artifacts/results/adaptive/k_subsets_v2.json": "754c5f41477fe5c9b12cc73e86168a1209e486557273e79e1a0395d4010fbf1b",
+    "artifacts/carriers/rain.wav": "66ed2534bdde6c399426e568ce8f82c680d7644d19a7fcd4b73cd3fb3a4a07c8",
+    "artifacts/carriers/fan.wav": "719a268f568863167537c9ea4cd97601a0a0679ae7dd5f84082009ae8da80c94",
+    "artifacts/carriers/wind.wav": "53838794caf72d40607b12c9c27da3eb7182e23fdcf4ddadca39018d5599bbc6"
+  },
+  "synthetic_or_research_data": "authorized_prepared_project_data"
+}

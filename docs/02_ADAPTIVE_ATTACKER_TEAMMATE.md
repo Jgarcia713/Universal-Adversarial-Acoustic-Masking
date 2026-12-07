@@ -52,7 +52,7 @@ Store `sample_id`, carrier source ID, carrier-window start, phase offset, mask I
 
 ## 4. Freeze a bank split BEFORE adaptation
 
-**Proposal only — finalize according to the actual bank manifest:** select **24 training-eligible masks + 8 unseen masks** from 32 verified candidates, balanced by random/zero initialization and effectiveness. If fewer qualify, use a smaller split and adapt K values to it. Save IDs and mask waveform hashes in a **versioned bank split manifest**. Do not choose subsets based on adaptive results.
+The defense owner confirmed all 32 raw candidate masks passed the effectiveness screen at the historical residual gains for this study. The experiment uses the frozen, versioned 24-training / 8-reserved allocation in `artifacts/results/adaptive/bank_split_manifest_v2.json` and nested subsets in `k_subsets_v2.json`. This owner confirmation is the experiment's explicit eligibility basis; it is not independent verification of formal loudness/diversity admission. Candidate IDs, waveform hashes, and bank provenance remain validated. Do not choose subsets based on adaptive results.
 
 To compare K:
 
@@ -60,7 +60,8 @@ To compare K:
 - Use multiple *independent subset-replicates* if time permits (e.g., 3), since an unusually weak/strong mask can dominate results.
 - A starting grid is **K = 0, 1, 4, 8, 16**; add 2 and 24 only if time. Do not propose K=32 with 8 held-out masks in a 32-candidate bank.
 - When evaluating each model, report both **seen-mask** performance (masks in its K subset) and **unseen-mask** performance (the same fixed reserve across all K).
-- For a fair fixed-budget comparison, hold the model initialization policy, optimizer, number of **updates**, batch size, carrier sampling distribution and *total examples* constant as K changes. With K increasing, per-mask exposure decreases; **this is part of the fixed-budget question**. Do not accidentally increase epochs/steps per K.
+- For a fair fixed-budget comparison, hold model initialization, optimizer, updates, batch size, carrier sampling distribution, and total example presentations constant as K changes. The configured protocol uses the saved original CNN weights, Adam at 0.001, batch size 32, and 100 epochs over the 2,275-recording training partition. Each epoch is one shuffled pass, retaining the final partial batch: 72 updates and 2,275 presentations per epoch, or 7,200 updates and 227,500 presentations per K. Repeated presentations are not unique recordings. With K increasing, per-mask exposure decreases; this is part of the fixed-budget question.
+- Select the checkpoint with the lowest validation loss over the fixed epochs. Validation uses only the validation keystroke/carrier partitions and the K training-eligible masks (K=0 remains carrier-only). Reserved masks are excluded from fitting, validation, checkpoint selection, and parameter selection. Evaluate once on the same reserved-mask population across every K.
 - Optional secondary result: updates/examples needed to recover to a chosen accuracy threshold. Report this separately from the fixed-budget curve.
 
 ## 5. A clear minimal experimental matrix
@@ -74,9 +75,11 @@ To compare K:
 | K=8 | 8 masks | Same 8; reserved 8 | Intermediate diversity |
 | K=16 | 16 masks | Same 16; reserved 8 | Larger diversity |
 
-All evaluations should use **identical keystroke IDs and replayable carrier windows/phase draws** across compared K models, with the same gain, clipping, model evaluation mode, and preprocessing. Clean and carrier-only accuracy must be tracked as sanity checks; adaptation could degrade them. For K>0, seen-mask averages need carefully chosen weighting: uniform over mask IDs and carrier conditions; save per-mask/per-carrier results to expose variation.
+All evaluations use identical keystroke IDs and replayable carrier windows/phase draws across compared K models, with the same gain, clipping, model evaluation mode, and preprocessing. Carrier source partitions are train for fitting, validation for checkpoint selection, and test for evaluation. Clean and carrier-only accuracy are tracked as sanity checks; adaptation could degrade them. For K>0, seen-mask averages are reported per mask and carrier so variation is visible.
 
 **Data warning:** the nominal `test_idx` is a development set because the defender already examined it. Use it to finish a controlled class project, but label it accurately. If the defense owner obtains independent new-session recordings, run a separate **independent test** without using them to tune K or mask selection.
+
+The fixed-budget runner and reporting path are implemented and covered by synthetic workflow tests. The production 100-epoch sweep has not been run; generated synthetic verification artifacts are not research measurements.
 
 ## 6. Implementation milestones (time-boxed)
 
