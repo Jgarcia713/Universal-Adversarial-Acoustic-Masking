@@ -1,0 +1,169 @@
+{
+  "config": {
+    "seed": 20261116,
+    "model": "artifacts/models/keystroke_cnn.keras",
+    "dataset": "artifacts/models/keystroke_dataset.npz",
+    "keystroke_split": "test",
+    "carrier_split": "val",
+    "batch_size": 32,
+    "repeats": 4,
+    "playback_scale": 0.9,
+    "noise_rms": 0.0012,
+    "noise_peak": 0.0024,
+    "clip_mixtures": false,
+    "output_dir": "artifacts/evaluation/fixed_gain_sweep",
+    "carriers": {
+      "rain": "artifacts/carriers/rain.wav",
+      "fan": "artifacts/carriers/fan.wav",
+      "wind": "artifacts/carriers/wind.wav"
+    },
+    "carrier_config": {
+      "rain": {
+        "carrier_rms": 0.005,
+        "residual_gain": 1.0
+      },
+      "fan": {
+        "carrier_rms": 0.01,
+        "residual_gain": 0.75
+      },
+      "wind": {
+        "carrier_rms": 0.01,
+        "residual_gain": 1.0
+      }
+    },
+    "residuals": {
+      "multi_scratch_minus_0db": {
+        "bank": "artifacts/masks/residual_bank.npz",
+        "key": "multi_scratch",
+        "gain_db": 0
+      },
+      "multi_scratch_minus_1db": {
+        "bank": "artifacts/masks/residual_bank.npz",
+        "key": "multi_scratch",
+        "gain_db": -1
+      },
+      "multi_scratch_minus_2db": {
+        "bank": "artifacts/masks/residual_bank.npz",
+        "key": "multi_scratch",
+        "gain_db": -2
+      },
+      "multi_scratch_minus_3db": {
+        "bank": "artifacts/masks/residual_bank.npz",
+        "key": "multi_scratch",
+        "gain_db": -3
+      },
+      "zero_101_minus_0db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_101",
+        "gain_db": 0
+      },
+      "zero_101_minus_1db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_101",
+        "gain_db": -1
+      },
+      "zero_101_minus_2db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_101",
+        "gain_db": -2
+      },
+      "zero_101_minus_3db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_101",
+        "gain_db": -3
+      },
+      "random_101_minus_0db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_101",
+        "gain_db": 0
+      },
+      "random_101_minus_1db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_101",
+        "gain_db": -1
+      },
+      "random_101_minus_2db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_101",
+        "gain_db": -2
+      },
+      "random_101_minus_3db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_101",
+        "gain_db": -3
+      },
+      "zero_202_minus_0db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_202",
+        "gain_db": 0
+      },
+      "zero_202_minus_1db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_202",
+        "gain_db": -1
+      },
+      "zero_202_minus_2db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_202",
+        "gain_db": -2
+      },
+      "zero_202_minus_3db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "zero_202",
+        "gain_db": -3
+      },
+      "random_202_minus_0db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_202",
+        "gain_db": 0
+      },
+      "random_202_minus_1db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_202",
+        "gain_db": -1
+      },
+      "random_202_minus_2db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_202",
+        "gain_db": -2
+      },
+      "random_202_minus_3db": {
+        "bank": "artifacts/masks/candidate_bank.npz",
+        "key": "random_202",
+        "gain_db": -3
+      }
+    }
+  },
+  "dataset_sha256": "ca37915ea1867d68cb49e5072d6b5ed6c4de0e5b13cf5407df55f42b1fc31c75",
+  "model_sha256": "42e7cfc86cb5389b052ddfae9a992a3e880580fb3bea3611cbf29adf29fa535e",
+  "note": "Repeated carrier/phase trials are not independent keystroke datasets",
+  "carrier_and_residual_sha256": {
+    "artifacts/carriers/fan.wav": "719a268f568863167537c9ea4cd97601a0a0679ae7dd5f84082009ae8da80c94",
+    "artifacts/carriers/rain.wav": "66ed2534bdde6c399426e568ce8f82c680d7644d19a7fcd4b73cd3fb3a4a07c8",
+    "artifacts/carriers/wind.wav": "53838794caf72d40607b12c9c27da3eb7182e23fdcf4ddadca39018d5599bbc6",
+    "artifacts/masks/candidate_bank.npz": "f99e4199d3a8bcb4eee7da781a95128c5fb4f679f21e23ae8cee1e716407401a",
+    "artifacts/masks/residual_bank.npz": "07e926af37f1bb42727bf07cbb87f6e6091531af3cc5ae015ed63550c6207c70"
+  },
+  "pairing_verified": {
+    "trials": 5856,
+    "conditions_per_trial": 22,
+    "shared": [
+      "carrier_start",
+      "residual_phase",
+      "true_label"
+    ]
+  },
+  "zero_db_transfer_repeat_counts_verified": 72,
+  "environment": {
+    "python": "3.12.1 (tags/v3.12.1:2305ca5, Dec  7 2023, 22:03:25) [MSC v.1937 64 bit (AMD64)]",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "tensorflow": "2.20.0",
+    "numpy": "2.5.4",
+    "librosa": "0.11.0",
+    "scipy": "1.18.1",
+    "pandas": "2.3.3",
+    "sklearn": "1.9.1",
+    "gpus": [],
+    "pythonhashseed": null
+  }
+}

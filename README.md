@@ -32,9 +32,27 @@ python -m acoustic_masking --help
 
 Run `python -m pytest -q tests/test_preprocessing.py` to check TensorFlow?librosa log-mel equivalence and finite waveform gradients specifically.
 
+## Completed experiments
+
+| Experiment | Saved results | Configuration |
+| --- | --- | --- |
+| Transfer to the factored CNN | [Notes and checkpoint download](artifacts/results/stronger_model/notes.md) · [Paired comparison](artifacts/results/stronger_model/transfer/transfer_comparison.csv) | [Original CNN](configs/transfer_cnn.yaml) · [Factored CNN](configs/transfer_factored.yaml) |
+| Adaptive recovery | [Notes](artifacts/results/adaptive/notes.md) · [Summary](artifacts/results/adaptive/adaptive-k-sweep-20261206-201731/evaluation/summary.csv) · [Run manifest](artifacts/results/adaptive/adaptive-k-sweep-20261206-201731/run_manifest.json) | [Adaptive sweep](configs/adaptive_attack.yaml) |
+| Fixed playback gain | [Notes](artifacts/results/fixed_gain_sweep/notes.md) · [Per-mask accuracy](artifacts/results/fixed_gain_sweep/accuracy_by_gain.csv) · [Manifest](artifacts/results/fixed_gain_sweep/manifest.json) | [Gain sweep](configs/fixed_gain_sweep.yaml) |
+| Blind listening review | [Methods and ratings](artifacts/results/fixed_gain_sweep/listening_results.md) | [Listening notebook](notebooks/mask_listening_test.ipynb) |
+
+To validate the adaptive inputs and run a small inference check, use the commands below. The full sweep command and its original environment are in the adaptive notes.
+
+```sh
+python -m acoustic_masking adaptive-check --config configs/adaptive_attack.yaml
+python -m acoustic_masking adaptive-smoke --config configs/adaptive_smoke.yaml
+```
+
+Download the factored checkpoint using the transfer notes, place it at `artifacts/models/factored_cnn.keras`, and verify the SHA-256 against the notes. On Windows, run `Get-FileHash artifacts/models/factored_cnn.keras -Algorithm SHA256`.
+
 ## Artifact layout
 
-The [artifacts directory](artifacts/) holds local experiment inputs and generated outputs. Its contents are mostly ignored by Git.
+The [artifacts directory](artifacts/) holds experiment inputs and results. Git ignores local evaluation and residual training outputs under `artifacts/evaluation/` and `artifacts/runs/`.
 
 | Folder | Contents |
 | --- | --- |
@@ -43,7 +61,7 @@ The [artifacts directory](artifacts/) holds local experiment inputs and generate
 | `artifacts/masks/` | The historical `residual_bank.npz` and accompanying `manifest.json`, the original `uap_epsilon_001.npy` and its playback WAV, and any individually extracted waveforms such as `rain_phase.npy`. |
 | `artifacts/evaluation/` | Paired predictions, accuracy by repeat, summary accuracy, prediction concentration, plots, the evaluation manifest, and the environment record. Separate evaluations can use subfolders such as `scratch_comparison/`. |
 | `artifacts/runs/` | One subfolder per residual training run containing `residual.npy`, `history.csv`, `manifest.json`, and `environment.json`. Keep run-specific plots, such as the training curve, alongside the history. |
-| `artifacts/results/` | Optional space for manually assembled reports or exports that combine multiple runs. The supplied commands do not write here by default. |
+| `artifacts/results/` | Saved experiment summaries, manifests, and selected outputs, including the completed adaptive sweep. |
 
 Raw labeled keystroke recordings belong in `input-sounds/cropped_base_pretraining/`. The preparation command reads `a_1.wav` through `z_125.wav` from the original `k3rnel-pan1c-ksd/input-sounds` dataset, skips missing files, and records per-class counts alongside the prepared dataset. Evaluation and residual training use the prepared dataset directly.
 
@@ -112,6 +130,16 @@ python -m acoustic_masking mask-bank train --config configs/mask_bank_full.yaml 
 
 Outputs go to `artifacts/runs/mask_bank_full_320/`. The runner checks its frozen inputs and settings before reusing a completed run. When both groups finish, it exports `candidate_bank.npz` and `candidate_bank_manifest.json` for adaptive evaluation. The NPZ contains the raw residuals before playback gain. The eight reused waveforms have paired screening results from the continuation experiment.
 
+## Measure the fixed-gain tradeoff
+
+```sh
+python -m acoustic_masking evaluate --config configs/fixed_gain_sweep.yaml
+```
+
+The sweep compares the saved scratch residual and four candidates from seeds 101 and 202, with both initializations represented at each seed. It applies 0, −1, −2, and −3 dB attenuation relative to each carrier's transfer-evaluation gain. All conditions use the same 488 development clips and four matched draws of carrier windows and mask phases. Outputs are written to `artifacts/evaluation/fixed_gain_sweep/`. See the [saved results](artifacts/results/fixed_gain_sweep/notes.md) for the accuracy tradeoff and qualification counts.
+
+Use the [listening notebook](notebooks/mask_listening_test.ipynb) with mask gain multipliers 1.000, 0.891, 0.794, and 0.708 for the same attenuation levels. Keep the shared playback level fixed within each comparison. Record whether the listener identifies the masked clip in blinded A/B trials and rate annoyance after revealing the clip. Sample several excerpts per carrier and gain, including quieter windows when available. Use these observations alongside the accuracy tradeoff before choosing gains for full-bank qualification.
+
 ## Prepare data and train a new classifier
 
 Use these commands if you want to build a fresh dataset and model. The output names keep them separate from the saved baseline inputs.
@@ -126,10 +154,11 @@ To use these outputs in a residual run or evaluation, set the `dataset` and `mod
 ## Reproducibility and interpretation
 
 - Use the original saved inputs, software versions, and hardware for historical comparisons. Notebook RNG state and historical library versions were only partially recorded. A fresh seeded training run can therefore yield different weights and batch ordering. Save a dependency snapshot with `python -m pip freeze` alongside results that need to be repeated.
+- `pyproject.toml` defines the supported dependency ranges. From the repository root, `python -m pip install -r requirements.txt` uses those same ranges. The factored CNN's run versions and checkpoint checksum are recorded in its [experiment notes](artifacts/results/stronger_model/notes.md).
 - The trainer normalizes each entire carrier split before sampling windows. It uses randomized carrier assignments and circular shifts, clips waveform mixtures, and projects the residual first to the peak budget and then to the RMS budget. Evaluation preserves the historical phase convention and uses `clip_mixtures: false` by default. Set `clip_mixtures: true` for new tests that require bounded mixtures.
 - The keystroke split is at the example level. The nominal test split was inspected while developing the masking method, so treat these results as development measurements. Repeats reuse the same keystrokes and vary carrier windows and phases.
 - Carrier filtering happens before the chronological split, so small filter effects can cross split boundaries. Independently recorded carriers are needed for source-independent testing. Circular shifts also leave open whether a residual loops seamlessly in playback.
-- The package currently supports the fixed classifier and residual bank. Adaptive classifier experiments are described in [docs](docs/) as a separate workflow.
+- The adaptive sweep uses the historical gains and clips mixtures consistently across conditions. Its carrier test partition differs from the historical transfer evaluation's carrier validation partition. Compare models within each run using its paired reference.
 
 ## Source map
 

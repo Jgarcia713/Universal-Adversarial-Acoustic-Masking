@@ -1,0 +1,39 @@
+# Paired development sweep using the historical transfer mixture settings.
+seed: 20261116
+model: artifacts/models/keystroke_cnn.keras
+dataset: artifacts/models/keystroke_dataset.npz
+keystroke_split: test
+carrier_split: val
+batch_size: 32
+repeats: 4
+playback_scale: 0.90
+noise_rms: 0.0012
+noise_peak: 0.0024
+clip_mixtures: false
+output_dir: artifacts/evaluation/fixed_gain_sweep
+carriers: {rain: artifacts/carriers/rain.wav, fan: artifacts/carriers/fan.wav, wind: artifacts/carriers/wind.wav}
+carrier_config:
+  rain: {carrier_rms: 0.005, residual_gain: 1.0}
+  fan: {carrier_rms: 0.010, residual_gain: 0.75}
+  wind: {carrier_rms: 0.010, residual_gain: 1.0}
+residuals:
+  multi_scratch_minus_0db: {bank: artifacts/masks/residual_bank.npz, key: multi_scratch, gain_db: 0}
+  multi_scratch_minus_1db: {bank: artifacts/masks/residual_bank.npz, key: multi_scratch, gain_db: -1}
+  multi_scratch_minus_2db: {bank: artifacts/masks/residual_bank.npz, key: multi_scratch, gain_db: -2}
+  multi_scratch_minus_3db: {bank: artifacts/masks/residual_bank.npz, key: multi_scratch, gain_db: -3}
+  zero_101_minus_0db: {bank: artifacts/masks/candidate_bank.npz, key: zero_101, gain_db: 0}
+  zero_101_minus_1db: {bank: artifacts/masks/candidate_bank.npz, key: zero_101, gain_db: -1}
+  zero_101_minus_2db: {bank: artifacts/masks/candidate_bank.npz, key: zero_101, gain_db: -2}
+  zero_101_minus_3db: {bank: artifacts/masks/candidate_bank.npz, key: zero_101, gain_db: -3}
+  random_101_minus_0db: {bank: artifacts/masks/candidate_bank.npz, key: random_101, gain_db: 0}
+  random_101_minus_1db: {bank: artifacts/masks/candidate_bank.npz, key: random_101, gain_db: -1}
+  random_101_minus_2db: {bank: artifacts/masks/candidate_bank.npz, key: random_101, gain_db: -2}
+  random_101_minus_3db: {bank: artifacts/masks/candidate_bank.npz, key: random_101, gain_db: -3}
+  zero_202_minus_0db: {bank: artifacts/masks/candidate_bank.npz, key: zero_202, gain_db: 0}
+  zero_202_minus_1db: {bank: artifacts/masks/candidate_bank.npz, key: zero_202, gain_db: -1}
+  zero_202_minus_2db: {bank: artifacts/masks/candidate_bank.npz, key: zero_202, gain_db: -2}
+  zero_202_minus_3db: {bank: artifacts/masks/candidate_bank.npz, key: zero_202, gain_db: -3}
+  random_202_minus_0db: {bank: artifacts/masks/candidate_bank.npz, key: random_202, gain_db: 0}
+  random_202_minus_1db: {bank: artifacts/masks/candidate_bank.npz, key: random_202, gain_db: -1}
+  random_202_minus_2db: {bank: artifacts/masks/candidate_bank.npz, key: random_202, gain_db: -2}
+  random_202_minus_3db: {bank: artifacts/masks/candidate_bank.npz, key: random_202, gain_db: -3}

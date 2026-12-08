@@ -153,7 +153,10 @@ def load_residuals(config):
             waveform = scale_to_budget(
                 waveform, config.get('noise_rms', 0.0012), config.get('noise_peak', 0.0024)
             )
-        residuals[name] = np.asarray(waveform, np.float32).reshape(-1)
+        gain_db = float(entry.get('gain_db', 0))
+        if not np.isfinite(gain_db) or gain_db > 0:
+            raise ValueError(f"gain_db for {name} must be finite and nonpositive")
+        residuals[name] = np.asarray(waveform, np.float32).reshape(-1) * 10**(gain_db / 20)
     return residuals
 
 
