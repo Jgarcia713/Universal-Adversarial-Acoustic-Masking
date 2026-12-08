@@ -95,7 +95,7 @@ Running the original CNN through `configs/transfer_cnn.yaml` reproduced the save
 - **No independent-session test.** Both models score 100% on clean clips, and no recordings from another keyboard or session were tested.
 - **Short fan carrier.** The fan carrier's validation split is short, about 1.4 s, so fan windows overlap heavily.
 - **Two machines.** The factored masked evaluation ran on a 16-core Linux cloud machine with AMD CPUs. Everything else ran on a Windows laptop with an Intel CPU. Library versions were the same and the random draws were verified identical, but tiny floating-point differences between machines cannot be ruled out.
-- **Requirements file conflict.** `requirements.txt` (UTF-16, which pins TensorFlow 2.21 and librosa 1.0) disagrees with `pyproject.toml`. These runs used Python 3.12.10, TensorFlow 2.20.0, Keras 3.15.1, NumPy 2.5.5 and librosa 0.11.0, on CPU.
+- **Environment.** These runs used Python 3.12.10, TensorFlow 2.20.0, Keras 3.15.1, NumPy 2.5.5 and librosa 0.11.0, on CPU. The repository's `requirements.txt` now installs the dependency ranges in `pyproject.toml`. Use the recorded versions when reproducing these runs.
 
 ## Reproduce
 
