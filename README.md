@@ -4,9 +4,22 @@ This research project measures how well short masking waveforms reduce a classif
 
 A **carrier** is an environmental audio recording. A **residual** is a 0.25-second waveform added to the carrier. Paired evaluation compares masking conditions on the same keystrokes, carrier windows, and residual phase offsets. Lower classifier accuracy indicates more effective masking under those evaluation conditions.
 
+## Reproduce a saved result
+
+1. [Install the project and retrieve the saved dataset](#setup-and-tests).
+2. [Download the three environmental recordings](#set-up-environmental-audio).
+3. [Run the paired baseline](#evaluate-the-saved-baseline), or choose a configuration from [Completed experiments](#completed-experiments).
+
+The saved classifier, prepared dataset, and mask banks are sufficient to start evaluating once the carrier WAVs are in place. The factored CNN checkpoint is a separate download for the model-transfer experiment. To find code, configs, and notebooks, see the [source map](#source-map). To find inputs and outputs, see the [artifact layout](#artifact-layout).
+
 ## Setup and tests
 
-Use Python 3.10?3.12. Run the commands from the repository root. The experiment configs resolve relative paths from that directory.
+Use Python 3.10 through 3.12 and Git LFS. Run commands from the repository root because the experiment configs resolve paths from that directory. Fetch the prepared keystroke dataset, which is stored in Git LFS.
+
+```sh
+git lfs install
+git lfs pull
+```
 
 ```powershell
 python -m venv .venv
@@ -22,15 +35,19 @@ source .venv/bin/activate
 export PYTHONHASHSEED=42
 ```
 
-In the activated environment, install the package and test dependencies declared in [pyproject.toml](pyproject.toml), then run the tests.
+In the activated environment, install the package and test dependencies declared in [pyproject.toml](pyproject.toml), then check the CLI.
 
 ```sh
 python -m pip install -e '.[test]'
-python -m pytest -q
 python -m acoustic_masking --help
 ```
 
-Run `python -m pytest -q tests/test_preprocessing.py` to check TensorFlow?librosa log-mel equivalence and finite waveform gradients specifically.
+Run the full suite after [setting up the carrier recordings](#set-up-environmental-audio). To check log-mel equivalence between TensorFlow and librosa and verify finite waveform gradients, run the preprocessing tests on their own.
+
+```sh
+python -m pytest -q
+python -m pytest -q tests/test_preprocessing.py
+```
 
 ## Completed experiments
 
@@ -56,18 +73,30 @@ The [artifacts directory](artifacts/) holds experiment inputs and results. Git i
 
 | Folder | Contents |
 | --- | --- |
-| `artifacts/carriers/` | Original environmental recordings `rain.wav`, `fan.wav`, and `wind.wav`. The loader converts them to mono at 44.1 kHz, applies a 100 Hz high-pass filter, and splits each recording chronologically into 70% train, 15% validation, and 15% test. |
+| `artifacts/carriers/` | Local environmental recordings from the sources below. The loader converts them to mono at 44.1 kHz, applies a 100 Hz high-pass filter, and splits each recording chronologically into 70% train, 15% validation, and 15% test. |
 | `artifacts/models/` | The saved classifier `keystroke_cnn.keras`, the prepared dataset `keystroke_dataset.npz` containing waveforms, labels, filenames, and split indices, and preprocessing or training metadata in JSON files. Newly prepared datasets and trained classifiers can also go here under distinct names. |
-| `artifacts/masks/` | The historical `residual_bank.npz` and accompanying `manifest.json`, the original `uap_epsilon_001.npy` and its playback WAV, and any individually extracted waveforms such as `rain_phase.npy`. |
+| `artifacts/masks/` | The historical `residual_bank.npz`, the original `uap_epsilon_001.npy` and playback WAV, and the 32-waveform `candidate_bank.npz` used in the adaptive experiment. Both banks have accompanying manifests. Extracted waveforms such as `rain_phase.npy` can also go here. |
 | `artifacts/evaluation/` | Paired predictions, accuracy by repeat, summary accuracy, prediction concentration, plots, the evaluation manifest, and the environment record. Separate evaluations can use subfolders such as `scratch_comparison/`. |
 | `artifacts/runs/` | One subfolder per residual training run containing `residual.npy`, `history.csv`, `manifest.json`, and `environment.json`. Keep run-specific plots, such as the training curve, alongside the history. |
 | `artifacts/results/` | Saved experiment summaries, manifests, and selected outputs, including the completed adaptive sweep. |
 
 Raw labeled keystroke recordings belong in `input-sounds/cropped_base_pretraining/`. The preparation command reads `a_1.wav` through `z_125.wav` from the original `k3rnel-pan1c-ksd/input-sounds` dataset, skips missing files, and records per-class counts alongside the prepared dataset. Evaluation and residual training use the prepared dataset directly.
 
+## Set up environmental audio
+
+Download the three carrier recordings from their source pages. From the repository root, create `artifacts/carriers/` if needed and save each recording as a WAV file at the path shown. The experiment configurations use these exact paths. Git ignores the local recordings.
+
+| Carrier | Expected path | Source |
+| --- | --- | --- |
+| Rain | `artifacts/carriers/rain.wav` | [Summer rain on terrace](https://bigsoundbank.com/summer-rain-on-terrace-s1019.html) |
+| Fan | `artifacts/carriers/fan.wav` | [Electric fan 1](https://bigsoundbank.com/electric-fan-1-s0078.html) |
+| Wind | `artifacts/carriers/wind.wav` | [Mixkit desert ambience](https://audio.com/leticia-pinto/audio/mixkit-desert-ambience-2495) |
+
+If a source provides another audio format, convert it to WAV before saving it at the expected path.
+
 ## Evaluate the saved baseline
 
-Place the original classifier, prepared dataset, carriers, residual bank, and UAP at the locations above. The supplied [evaluation config](configs/evaluation.yaml) runs 30 repeats per carrier using the nominal keystroke test split and the carrier validation split.
+With the Git LFS dataset and local carrier recordings in place, run the baseline below. The supplied [evaluation config](configs/evaluation.yaml) runs 30 repeats per carrier using the nominal keystroke test split and the carrier validation split.
 
 ```sh
 python -m acoustic_masking evaluate --config configs/evaluation.yaml
@@ -138,7 +167,7 @@ python -m acoustic_masking evaluate --config configs/fixed_gain_sweep.yaml
 
 The sweep compares the saved scratch residual and four candidates from seeds 101 and 202, with both initializations represented at each seed. It applies 0, −1, −2, and −3 dB attenuation relative to each carrier's transfer-evaluation gain. All conditions use the same 488 development clips and four matched draws of carrier windows and mask phases. Outputs are written to `artifacts/evaluation/fixed_gain_sweep/`. See the [saved results](artifacts/results/fixed_gain_sweep/notes.md) for the accuracy tradeoff and qualification counts.
 
-Use the [listening notebook](notebooks/mask_listening_test.ipynb) with mask gain multipliers 1.000, 0.891, 0.794, and 0.708 for the same attenuation levels. Keep the shared playback level fixed within each comparison. Record whether the listener identifies the masked clip in blinded A/B trials and rate annoyance after revealing the clip. Sample several excerpts per carrier and gain, including quieter windows when available. Use these observations alongside the accuracy tradeoff before choosing gains for full-bank qualification.
+To repeat the listening review, open the notebook in a Jupyter environment that uses the project's Python environment. Set the mask gain multiplier to 1.000, 0.944, or 0.891 for 0, −0.5, or −1 dB. Keep the shared playback level fixed within each comparison. Record which clip seems masked and rate both clips for annoyance before revealing the answer. The classifier sweep covers a different gain grid from the listening review. [Listening notebook](notebooks/mask_listening_test.ipynb) · [Completed listening review](artifacts/results/fixed_gain_sweep/listening_results.md)
 
 ## Prepare data and train a new classifier
 
@@ -164,8 +193,8 @@ To use these outputs in a residual run or evaluation, set the `dataset` and `mod
 
 | Path | Purpose |
 | --- | --- |
-| [src/acoustic_masking/](src/acoustic_masking/) | Experiment code. `__main__.py` defines the CLI. `config.py`, `data.py`, `audio.py`, and `preprocessing.py` define settings, load inputs, and build features. `models.py`, `training.py`, and `evaluation.py` implement the experiments. `artifacts.py`, `reproducibility.py`, and `figures.py` handle run outputs, provenance, and plots. |
+| [src/acoustic_masking/](src/acoustic_masking/) | Experiment code. `__main__.py` defines the CLI. `data.py`, `audio.py`, and `preprocessing.py` load inputs and build features. `models.py`, `training.py`, and `evaluation.py` implement the core experiments. `mask_bank.py` manages bank generation and `adaptive.py` implements adaptive training and evaluation. |
 | [configs/](configs/) | Input paths and experiment settings for training and evaluation. |
-| [tests/](tests/) | Regression checks for preprocessing, data splits, audio operations, and paired evaluation. |
-| [notebooks/](notebooks/) | Earlier notebook experiments. |
+| [tests/](tests/) | Checks for preprocessing, data splits, audio operations, model loading, and adaptive evaluation. |
+| [notebooks/](notebooks/) | Listening notebook and earlier exploratory work. |
 | [docs/](docs/) | Project background and supporting research guides. |
