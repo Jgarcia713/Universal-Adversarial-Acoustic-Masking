@@ -7,9 +7,11 @@ artifacts/runs
 # Factored CNN model files are 158 MB (GitHub's limit is 100 MB); the model is shared on Google Drive.
 artifacts/models/factored_cnn*.keras
 !artifacts/.gitkeep
-!artifacts/carriers/*.wav
 *.wav
 !tests/fixtures/*.wav
+/artifacts/carriers/rain.wav
+/artifacts/carriers/fan.wav
+/artifacts/carriers/wind.wav
 
 
 # Byte-compiled / optimized / DLL files
